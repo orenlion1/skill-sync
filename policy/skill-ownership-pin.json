@@ -3,5 +3,10 @@
   "upstream_repository": "https://github.com/orenlion1/skill-ownership",
   "commit": "5d16d1a5cc32007be0d755795fcf0a741cb0f150",
   "version": "0.1.7",
-  "local_adaptations": []
+  "local_adaptations": [
+    {
+      "path": "scripts/sync.py",
+      "reason": "Reject symlinked ancestors and preflight all destinations to keep ownership sync writes inside the receiving repository."
+    }
+  ]
 }

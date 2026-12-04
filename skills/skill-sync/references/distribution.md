@@ -14,6 +14,9 @@ catalog tarball, `manifest.json` with per-file SHA-256/modes, and `SHA256SUMS`. 
 includes upstream LICENSE. Export destinations must be new. Consumers currently read
 Git release trees directly, validate catalog contents, and do not execute source code.
 Exports are portable review/download artifacts, not an alternative package installer.
+Git stdout is limited to 80 MiB while streaming, with a 120-second deadline per command;
+exceeding either limit stops and reaps the Git process before any receiving files change.
+These limits bound captured output, not the temporary fetch's disk use. Select trusted sources.
 
 Only package folders travel. Templates, root policies, report artifacts, private settings,
 source tests and source-repository workflows do not. A package must bundle its own runtime
@@ -60,6 +63,8 @@ all content, validates paths and original bytes again, updates selected files an
 then reads them back. Normal write/read-back errors roll back prior file bytes and modes.
 This is not a filesystem-wide transaction or crash-recovery journal: interruption or power
 loss can require restoring the reviewed change through Git. Preserve private untracked data.
+The receiving directory hierarchy must not be concurrently changed by untrusted processes;
+path checks do not provide isolation against filesystem races.
 
 An unrelated source release with identical selected package contents produces no lock churn.
 A package update preserves unrelated skills, root configuration, `.env`, tasks and output files.

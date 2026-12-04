@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Reject symlinked ancestors and unsafe destinations before ownership sync changes files.
+- Stop Git reads at the output limit or deadline, including oversized release archives.
+
 ## 0.1.0
 
 - Add reproducible catalog exports and preview-first adoption and updates.

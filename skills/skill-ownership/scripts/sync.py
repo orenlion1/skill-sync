@@ -94,19 +94,38 @@ class Upstream:
         return result
 
 
+def safe_path(repository: Path, relative: str) -> Path:
+    """Reject symlinks in every component, including missing destinations' ancestors."""
+    repository = Path(repository)
+    if repository.is_symlink() or not repository.is_dir() or not versioning.safe_relative(relative):
+        raise ValueError('expected a real repository directory and a normalized relative path')
+    root = repository.resolve(strict=True)
+    target = root
+    for part in Path(relative).parts:
+        if target.exists() and not target.is_dir():
+            raise ValueError(f'{relative}: non-directory ancestor')
+        target = target / part
+        if target.is_symlink():
+            raise ValueError(f'{relative}: symlink in receiving path')
+    if not target.resolve().is_relative_to(root):
+        raise ValueError(f'{relative}: receiving path escapes repository')
+    return target
+
+
 def carried_files(repository: Path) -> dict[str, bytes]:
-    directory = repository / CARRIED
-    if directory.is_symlink():
-        raise ValueError(f'{CARRIED} must not be a symlink')
-    if not directory.is_dir():
+    directory = safe_path(repository, CARRIED)
+    if not directory.exists():
         return {}
+    if not directory.is_dir():
+        raise ValueError(f'{CARRIED} must be a directory')
     files = {}
     for path in sorted(directory.rglob('*')):
         relative = path.relative_to(directory).as_posix()
+        safe_path(repository, CARRIED + '/' + relative)
         if '__pycache__' in path.parts or path.is_dir():
             continue
-        if path.is_symlink():
-            raise ValueError(f'{CARRIED}/{relative} must not be a symlink')
+        if not path.is_file():
+            raise ValueError(f'{CARRIED}/{relative} must be a regular file')
         files[relative] = path.read_bytes()
     return files
 
@@ -120,7 +139,7 @@ def drift(repository: Path, pinned: dict[str, tuple[bytes, bool]], adaptations: 
 
 
 def _load(repository: Path) -> dict | None:
-    path = repository / versioning.PIN_RELATIVE
+    path = safe_path(repository, versioning.PIN_RELATIVE)
     if not path.exists() and not path.is_symlink():
         return None
     return versioning.load_pin(path)
@@ -213,32 +232,39 @@ def apply(repository: Path, source: str | None = None, to: str | None = None,
         elif carried_files(repository):
             raise ValueError(f'{CARRIED} exists without a pin; remove it or add a pin first')
         release = upstream.files(target)
-        directory = repository / CARRIED
+        directory = safe_path(repository, CARRIED)
         before = carried_files(repository)
+        # Validate the complete write set before deleting or replacing any carried file.
+        pin_path = safe_path(repository, versioning.PIN_RELATIVE)
+        for name in set(before) | set(release):
+            path = safe_path(repository, CARRIED + '/' + name)
+            if path.exists() and not path.is_file():
+                raise ValueError(f'{CARRIED}/{name} must be a regular file')
         for name in before:
             if name not in adaptations and name not in release:
-                (directory / name).unlink()
+                safe_path(repository, CARRIED + '/' + name).unlink()
         changed = sorted(name for name in set(before) | set(release)
                          if name not in adaptations
                          and before.get(name) != (release[name][0] if name in release else None))
         for name, (content, executable) in release.items():
             if name in adaptations and name in before:
                 continue
-            path = directory / name
+            path = safe_path(repository, CARRIED + '/' + name)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content)
             path.chmod(0o755 if executable else 0o644)
         for parent in sorted((p for p in directory.rglob('*') if p.is_dir()), reverse=True):
+            safe_path(repository, parent.relative_to(repository.resolve()).as_posix())
             if not any(parent.iterdir()):
                 parent.rmdir()
         if 'SKILL.md' in adaptations:
-            versioning.set_version(directory / 'SKILL.md', target)
+            versioning.set_version(safe_path(repository, CARRIED + '/SKILL.md'), target)
         new_pin = {'schema': versioning.PIN_SCHEMA,
                    'upstream_repository': (pin['upstream_repository'] if pin
                                            else repository_url or source),
                    'commit': upstream.releases[target], 'version': target,
                    'local_adaptations': pin['local_adaptations'] if pin else []}
-        pin_path = repository / versioning.PIN_RELATIVE
+        pin_path = safe_path(repository, versioning.PIN_RELATIVE)
         pin_path.parent.mkdir(parents=True, exist_ok=True)
         pin_path.write_text(json.dumps(new_pin, indent=2) + '\n', encoding='utf-8')
         return {'from': pin['version'] if pin else None, 'to': target, 'changed': changed,
