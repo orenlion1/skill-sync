@@ -72,25 +72,3 @@ bootstrap, pin, compatibility and failure rules.
 and Institutional data gate PRs. Workflows use pinned Actions and read-only default tokens.
 Report vulnerabilities through [SECURITY.md](SECURITY.md). This is a private source release,
 not an npm publication. External source catalogs retain their own licenses and access rules.
-
-## Configure the disclosure secret from the source repo
-
-The setup client can transfer the existing approved secret without exposing its plaintext
-or adding a cross-repository token to Actions:
-
-```sh
-python3 scripts/configure-disclosure-secret.py --prepare-transfer /path/to/investigation-skills
-# Review and merge the source workflow through its normal protected PR.
-python3 scripts/configure-disclosure-secret.py --transfer
-```
-
-The source workflow embeds only the verified destination public key. It runs on protected
-source main, seals the fingerprint inside Actions, and retains only ciphertext for one day.
-The client verifies run/revision/request identity, retrieves the sealed artifact into memory,
-checks the destination key again, submits ciphertext through the existing local gh session,
-and reads secret metadata back. Plaintext is never downloaded. A pending run can be resumed
-using the request ID and source commit printed by the client.
-
-The source workflow needs no checkout or target token. Its pinned PyNaCl dependencies are
-installed before the secret is supplied to the sealing step. Local crypto regression tests
-use `scripts/requirements-transfer.txt`; the distribution CLI remains standard-library-only.
