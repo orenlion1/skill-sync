@@ -1,68 +1,76 @@
 ---
 name: release-it
-description: "Release the skill-sync repository on GitHub through its protected pull request, annotated tag, exact-SHA CI and curated release notes. Use when the user says `run release-it` or asks for a new repository release."
+description: "Release a verified GitHub repository through its own protected pull request, version preparation, annotated tag, exact-SHA CI and curated release notes. Use when the user says `run release-it` or explicitly requests a repository release."
 ---
 
 # Release It
 
 ## Overview
 
-Adapted from the agent-tasks release-plugin workflow and release contract.
-Use only for `orenlion1/skill-sync`, verified from the repository remote,
-with `VERSION`, `package.json`, `scripts/release.py`, and `VERSIONING.md` present.
+The receiving repository owns its release contract, version files, required checks and
+publication identity. Read that host's `VERSIONING.md` or explicitly selected contract
+completely before preparation. Confirm that it identifies the actual GitHub remote, version
+source, bumper, tests, security gates, tag format, release verification and publication rules.
+A missing or ambiguous contract blocks release preparation; never copy another repository's
+version files, scripts, protection or release workflow as a fallback.
 
-Read [the release contract](../../VERSIONING.md) completely and follow it as the
-source of truth. An explicit release request authorizes the entire documented
-release lifecycle without a second permission request, within the caller's scope.
-
-Verify clean synchronized main, GitHub identity/authentication, existing tags/releases,
-and protection before preparation. Preserve unrelated edits; use the contract's
-first-release exception only when no stable tags or releases exist. Otherwise
-save the prior tag and choose the next patch or explicit greater stable version.
-Run the bumper's check mode before mutation and all `scripts/check.sh` gates.
-
-Review the complete diff, push the preparation branch, and use the protected squash
-PR path with required Tests, Skill Quality Gate, Secret scan, and Institutional data
-checks and `--match-head-commit` bound to the reviewed head. Run the local
-`bash scripts/check-disclosure.sh` gate before uploading commits or tags.
-Reread checks and protection immediately before merge. Verify the merged revision,
-rerun gates there, and create one annotated tag on that exact synchronized main SHA.
-Require its remote peeled SHA and successful push-triggered Verify Release,
-Secret scan, and Institutional data checks
-to match before creating a draft GitHub Release.
-
-Curate generated notes from actual changes, publish, then read back the exact tag,
-title, changelog link, body, publication timestamp, and non-draft/non-prerelease
-state. Report the PR, merge/tag SHAs, workflow URL, release URL, tests, and gaps.
-This repository ships source skills; do not run agent-tasks plugin installers or
-claim native-host parity. Never publish to npm, force-push, bypass protection, move
-a tag, overwrite an existing release, or discard local artifacts to repair a failure.
-
-Stop the affected release step on version drift, target conflicts, changed PR head,
-failed checks, blocked protection, mismatched tag/workflow SHA, or failed publication
-read-back. Resolve through normal protected work and immutable forward versions;
-never lower a gate or claim completion from a queued workflow or tag push alone.
+An explicit release request authorizes the host contract's documented lifecycle within the
+user's scope. Existing independent approval, credentials and protection gates still apply.
+Use the host's artifact naming and disclosure checks; preserve unrelated work.
 
 ## When to Use
 
 - The user says `run release-it`.
-- An explicit request for a new GitHub release of this repository.
-- Never for Confluence publication or unrelated repositories.
+- An explicit request to publish a new GitHub release of the verified receiving repository.
+- Publication of supplied documents stays with the host's document-publication workflow.
+
+## Preparation
+
+Verify remote identity, GitHub authentication, clean synchronized default branch, current
+version, tags, existing releases and protection. Inspect existing outcomes before creating
+anything. Choose the host's next compatible version or the user's explicit version; verify
+its stable tag and release do not already exist. Follow a first-release exception only if
+the host explicitly defines one and there are no existing stable releases.
+
+Run the host bumper's check/preview mode before mutation. Review the complete preparation
+diff, run all required tests and security/disclosure gates, then use the protected PR path.
+Interpret optional local fingerprints and required CI coverage through
+[disclosure checks](references/disclosure-checks.md); do not invent a local secret-copy prerequisite.
+Reread checks, protection, review threads, mergeability and the head immediately before
+merge. Bind the host-supported merge operation to the exact reviewed head; never use bypass
+flags. Auto-merge configuration does not make pending or failed checks pass.
+
+## Tag and publish
+
+Read back the merge commit and synchronize the default branch. Rerun required gates on that
+exact clean revision. Create one annotated tag on that SHA using the host's tag format;
+verify the remote tag and peeled commit. Require the host's push-triggered release and
+security checks to succeed on that exact tag/SHA before creating a draft release.
+
+Curate release notes from the actual tag range. Use the host title, repository and changelog
+URLs, never values inherited from the skill's source repository. Publish only after verifying
+the draft and read back its exact tag, title, target, notes, publication timestamp and
+non-draft/non-prerelease state. Report preparation PR/head, merge/tag/peeled SHAs, CI and
+release URLs, local validation and remaining gaps. Tag push alone is not publication.
+
+Never move a published tag, overwrite a release, force-push, bypass protection, discard
+unrelated changes, publish to a package registry or deploy merely because the host uses
+GitHub Releases. Those actions need their own explicit scope.
 
 ## Common Rationalizations
 
-- "Local tests passed; CI is a formality." Only a successful push-triggered Verify Release run on the exact tagged SHA counts.
-- "Tag now, verify later." The annotated tag is created only on the verified, synchronized main revision.
-- "Yesterday's checks still stand." A changed head invalidates prior check evidence; reread checks and protection immediately before merge.
+- "A carried skill supplies a release contract." The receiving repository defines its own release identity and gates.
+- "The tag was pushed." Require successful exact-revision CI and publication read-back.
 
 ## Red Flags
 
-- A red, absent, or wrong-SHA release CI run before publishing.
-- A tag that does not match the merged, synchronized main commit.
-- Skipping the published-release read-back or the bumper's check mode.
-- Weakened branch protection to force a merge.
+Stop the affected step for missing host inputs, version drift, target conflicts, a changed
+PR head, failed or missing checks, blocked protection, mismatched tag/workflow SHA or failed
+publication read-back. Fix forward through protected work without lowering gates.
 
 ## Verification
 
-- All [VERSIONING.md](../../VERSIONING.md) gates passed: version agreement, protected exact-head merge, annotated tag peeled-SHA match, successful exact-SHA release CI.
-- The published GitHub Release was read back and its notes, tag, and target SHA verified.
+- Host contract and GitHub remote identity agree before version preparation.
+- All host-required checks and protected exact-head merge requirements passed.
+- Annotated tag peeled SHA matches the verified merge and successful tag CI.
+- Published release identity, notes and state were read back.
