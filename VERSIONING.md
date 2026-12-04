@@ -62,7 +62,10 @@ That message is not a missing release prerequisite. Do not ask for a fingerprint
 export an Actions secret, or create/install a local fingerprint file solely to release.
 
 Mandatory private institutional coverage runs in GitHub Actions using the repository's
-`DISCLOSURE_PRIVATE_FINGERPRINTS` Actions secret. Require successful Institutional data and
+`DISCLOSURE_PRIVATE_FINGERPRINTS` Actions secret. Fork and Dependabot PRs without that secret
+fail the required check; follow the reviewed trusted-branch import process in `SECURITY.md`.
+A public-policy-only result cannot satisfy the required institutional check.
+Require successful Institutional data and
 Secret scan checks on the exact reviewed PR head and exact pushed release tag/SHA. A local
 public-only pass does not prove private coverage; CI provides that evidence. If the CI secret
 is absent, repair the CI configuration through its authorized setup workflow; never lower
