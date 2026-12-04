@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.1
+
 - Require private institutional coverage before merging fork or Dependabot contributions.
 
 - Reject symlinked ancestors and unsafe destinations before ownership sync changes files.
