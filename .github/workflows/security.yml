@@ -60,10 +60,7 @@ jobs:
       - name: Scan index, historical trees, refs, and all commit and tag metadata
         env:
           DISCLOSURE_PRIVATE_FINGERPRINTS: ${{ secrets.DISCLOSURE_PRIVATE_FINGERPRINTS }}
-          SECRETS_WITHHELD: ${{ github.event.pull_request.head.repo.fork == true || github.actor == 'dependabot[bot]' }}
+        # Fork and Dependabot runs receive no private secret and must remain blocked.
+        # Maintainers review and import changes into a trusted branch before merging.
         run: |
-          if [ "$SECRETS_WITHHELD" = true ]; then
-            python3 scripts/scan-institutional-data.py
-          else
-            python3 scripts/scan-institutional-data.py --require-private-fingerprints
-          fi
+          python3 scripts/scan-institutional-data.py --require-private-fingerprints
