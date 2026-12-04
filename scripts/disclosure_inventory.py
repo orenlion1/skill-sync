@@ -1,0 +1,167 @@
+"""Collect candidate objects and hosted material without executing their contents."""
+import base64
+import io
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import zipfile
+
+# The scanner comes from the same protected revision as this entry point.
+from importlib import import_module
+
+scanner = import_module('scan-institutional-data')
+REPOSITORY = 'orenlion1/skill-sync'
+MAX_LOG_BYTES = 32 * 1024 * 1024
+STATUS = 'Trusted institutional data'
+
+
+def run(*args, env=None):
+    return subprocess.check_output(args, stderr=subprocess.DEVNULL, env=env, timeout=120)
+
+
+def api(path, *args):
+    return run('gh', 'api', 'repos/' + REPOSITORY + '/' + path, *args)
+
+
+def list_rows(path, key=None):
+    pages = json.loads(api(path, '--paginate', '--slurp'))
+    return [row for page in pages for row in (page[key] if key else page)]
+
+
+def candidate():
+    event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_bytes())
+    if os.environ['GITHUB_EVENT_NAME'] == 'workflow_dispatch':
+        return None
+    row = event['workflow_run']
+    sha = row['head_sha']
+    if (row['path'].split('@')[0] != '.github/workflows/security.yml'
+            or row['repository']['full_name'] != REPOSITORY
+            or row['event'] not in {'pull_request', 'merge_group', 'push', 'workflow_dispatch'}
+            or not re.fullmatch('[a-f0-9]{40}', sha)):
+        raise ValueError('unexpected workflow identity')
+    return sha
+
+
+def fetch_git(directory, sha):
+    auth = base64.b64encode(('x-access-token:' + os.environ['GH_TOKEN']).encode()).decode()
+    env = dict(os.environ, GIT_CONFIG_COUNT='1', GIT_CONFIG_KEY_0='http.extraHeader',
+               GIT_CONFIG_VALUE_0='Authorization: Basic ' + auth)
+    url = 'https://github.com/' + REPOSITORY + '.git'
+    if sha is None:
+        run('git', 'clone', '--quiet', '--mirror', url, str(directory), env=env)
+        # The checkout and inventory must agree on the protected base revision.
+        head = run('git', '-C', str(directory), 'rev-parse', 'HEAD').decode().strip()
+        if head != os.environ['GITHUB_SHA']:
+            raise ValueError('protected main moved')
+    else:
+        run('git', 'init', '--quiet', '--bare', str(directory))
+        run('git', '-C', str(directory), 'fetch', '--quiet', url, sha, env=env)
+        head = run('git', '-C', str(directory), 'rev-parse', 'FETCH_HEAD^{commit}').decode().strip()
+        if head != sha:
+            raise ValueError('candidate changed')
+        run('git', '-C', str(directory), 'update-ref', 'HEAD', sha)
+
+
+def collect_hosted(directory):
+    directory.mkdir()
+
+    def save(label, data):
+        (directory / label).write_bytes(data)
+
+    def fields(label, row, *names):
+        save(label, '\n'.join(str(row.get(key) or '') for key in names).encode())
+
+    repo = json.loads(run('gh', 'api', 'repos/' + REPOSITORY))
+    fields('repository', repo, 'name', 'description', 'homepage')
+    if repo['has_discussions']:
+        raise ValueError('separate discussions review required')
+    if list_rows('actions/artifacts?per_page=100', 'artifacts'):
+        raise ValueError('separate artifact review required')
+    for row in list_rows('releases?per_page=100'):
+        if row['assets']:
+            raise ValueError('separate release asset review required')
+        fields('release-' + str(row['id']), row, 'name', 'body', 'tag_name', 'target_commitish')
+    for row in list_rows('issues?state=all&per_page=100'):
+        number = int(row['number'])
+        fields(f'issue-{number}', row, 'title', 'body')
+        if 'pull_request' in row:
+            for endpoint in ('reviews', 'comments'):
+                for comment in list_rows(f'pulls/{number}/{endpoint}?per_page=100'):
+                    fields(f'pr-{endpoint}-{int(comment["id"])}', comment, 'body', 'path')
+    for path, name in (('issues/comments', 'issue-comment'), ('comments', 'commit-comment')):
+        for row in list_rows(path + '?per_page=100'):
+            fields(f'{name}-{int(row["id"])}', row, 'body', 'path')
+    count = 0
+    for row in list_rows('actions/runs?per_page=100', 'workflow_runs'):
+        run_id = int(row['id'])
+        fields(f'run-{run_id}', row, 'name', 'display_title', 'head_branch')
+        if run_id == int(os.environ['GITHUB_RUN_ID']):
+            continue
+        if row['status'] != 'completed':
+            raise ValueError('another workflow log is still changing')
+        for attempt in range(1, int(row['run_attempt']) + 1):
+            payload = api(f'actions/runs/{run_id}/attempts/{attempt}/logs')
+            with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+                entries = archive.infolist()
+                if sum(item.file_size for item in entries) > MAX_LOG_BYTES:
+                    raise ValueError('oversize log archive')
+                for index, item in enumerate(entries):
+                    if not item.is_dir():
+                        save(f'log-{run_id}-{attempt}-{index}', archive.read(item))
+            count += 1
+    print(f'Collected {count} completed Actions log attempts and hosted metadata.')
+
+
+def scan(directory):
+    policy = scanner.load_policy(scanner.DEFAULT_POLICY, require_private=True)
+    result = scanner.Scanner(directory / 'history.git', policy).scan(staged=False)
+    hosted = directory / 'hosted'
+    if not hosted.exists():
+        return result
+    hits = 0
+    for path in hosted.iterdir():
+        text = path.read_text(errors='strict')
+        hits += any(
+            'institution-fingerprint' in scanner.content_rules(line, policy)
+            for line in text.splitlines()
+        )
+    if hits:
+        print(f'Private fingerprint match in {hits} hosted inputs; details omitted.')
+    else:
+        print('Private fingerprint scan passed for hosted metadata and Actions logs.')
+    return int(bool(result or hits))
+
+
+def main():
+    try:
+        command = sys.argv[1]
+        directory = Path(os.environ['RUNNER_TEMP']) / 'disclosure-inventory'
+        if command == 'collect':
+            sha = candidate()
+            directory.mkdir(mode=0o700)
+            fetch_git(directory / 'history.git', sha)
+            if sha is None:
+                collect_hosted(directory / 'hosted')
+        elif command == 'scan':
+            return scan(directory)
+        elif command == 'report':
+            sha = candidate()
+            if sha is None:
+                raise ValueError('missing candidate')
+            state = 'success' if os.environ['SCAN_OUTCOME'] == 'success' else 'failure'
+            target = f'https://github.com/{REPOSITORY}/actions/runs/{int(os.environ["GITHUB_RUN_ID"])}'
+            api('statuses/' + sha, '--method', 'POST', '-f', 'context=' + STATUS,
+                '-f', 'state=' + state, '-f', 'target_url=' + target)
+        else:
+            raise ValueError('unknown command')
+        return 0
+    except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile, subprocess.SubprocessError):
+        print('Disclosure inventory or verification could not complete; details omitted.', file=sys.stderr)
+        return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,0 +1,46 @@
+name: Protected Disclosure
+
+on:
+  workflow_run:
+    workflows: [Security]
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  institutional:
+    name: Protected institutional scan
+    if: github.ref == 'refs/heads/main' && github.repository == 'orenlion1/skill-sync'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: disclosure
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+      pull-requests: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.14'
+      - name: Collect Git and hosted data using the read token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/disclosure_inventory.py collect
+      - name: Apply the protected policy
+        id: scan
+        env:
+          DISCLOSURE_PRIVATE_FINGERPRINTS: ${{ secrets.DISCLOSURE_PRIVATE_FINGERPRINTS }}
+        run: python3 scripts/disclosure_inventory.py scan
+      - name: Report the verdict on the triggering commit
+        if: always() && github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCAN_OUTCOME: ${{ steps.scan.outcome }}
+        run: python3 scripts/disclosure_inventory.py report
