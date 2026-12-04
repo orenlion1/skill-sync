@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.1
+
 - Reject symlinked ancestors and unsafe destinations before ownership sync changes files.
 - Stop Git reads at the output limit or deadline, including oversized release archives.
 
