@@ -56,9 +56,12 @@ def fetch_git(directory, sha):
         head = run('git', '-C', str(directory), 'rev-parse', 'HEAD').decode().strip()
         if head != os.environ['GITHUB_SHA']:
             raise ValueError('protected main moved')
+        refs = run('git', '-C', str(directory), 'for-each-ref', '--format=%(objectname)')
+        commits = run('git', '-C', str(directory), 'rev-list', '--all', '--count').decode().strip()
+        print(f'Collected {len(refs.splitlines())} advertised refs and {commits} reachable commits.')
     else:
         run('git', 'init', '--quiet', '--bare', str(directory))
-        run('git', '-C', str(directory), 'fetch', '--quiet', url, sha, env=env)
+        run('git', '-C', str(directory), 'fetch', '--quiet', '--tags', url, sha, env=env)
         head = run('git', '-C', str(directory), 'rev-parse', 'FETCH_HEAD^{commit}').decode().strip()
         if head != sha:
             raise ValueError('candidate changed')
@@ -103,7 +106,14 @@ def collect_hosted(directory):
         if row['status'] != 'completed':
             raise ValueError('another workflow log is still changing')
         for attempt in range(1, int(row['run_attempt']) + 1):
-            payload = api(f'actions/runs/{run_id}/attempts/{attempt}/logs')
+            endpoint = f'actions/runs/{run_id}/attempts/{attempt}'
+            try:
+                payload = api(endpoint + '/logs')
+            except subprocess.CalledProcessError:
+                # An invalid workflow can have deployment/check metadata but no runner jobs.
+                if list_rows(endpoint + '/jobs?per_page=100', 'jobs'):
+                    raise
+                continue
             with zipfile.ZipFile(io.BytesIO(payload)) as archive:
                 entries = archive.infolist()
                 if sum(item.file_size for item in entries) > MAX_LOG_BYTES:
@@ -120,6 +130,11 @@ def scan(directory):
     result = scanner.Scanner(directory / 'history.git', policy).scan(staged=False)
     hosted = directory / 'hosted'
     if not hosted.exists():
+        event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_bytes())
+        name = event['workflow_run']['head_branch'] or ''
+        if scanner.content_rules(name, policy):
+            print('Candidate ref metadata blocked; details omitted.')
+            return 1
         return result
     hits = 0
     for path in hosted.iterdir():

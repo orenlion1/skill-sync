@@ -48,7 +48,7 @@ bash scripts/check.sh
 The bumper validates all inputs before writing VERSION and package metadata. Review all
 changes, including MIT attribution and local-output exclusion. Commit only authorized files.
 Run `bash scripts/check-disclosure.sh` before pushing. Push the preparation branch, open a
-PR, and wait for `Tests`, `Skill Quality Gate`, `Secret scan`, and `Institutional data`.
+PR, and wait for `Tests`, `Skill Quality Gate`, `Secret scan`, and `Trusted institutional data`.
 Immediately reread protection, mergeability, review threads, checks, and head SHA.
 Use `gh pr merge --squash --match-head-commit <reviewed-head>` without bypass flags.
 
@@ -61,20 +61,17 @@ When neither is present, the script reports public-policy-only coverage and cont
 That message is not a missing release prerequisite. Do not ask for a fingerprint JSON path,
 export an Actions secret, or create/install a local fingerprint file solely to release.
 
-Mandatory private institutional coverage runs in GitHub Actions using the repository's
-`DISCLOSURE_PRIVATE_FINGERPRINTS` Actions secret. Fork and Dependabot PRs without that secret
-fail the required check; follow the reviewed trusted-branch import process in `SECURITY.md`.
-A public-policy-only result cannot satisfy the required institutional check.
-Require successful Institutional data and
-Secret scan checks on the exact reviewed PR head and exact pushed release tag/SHA. A local
-public-only pass does not prove private coverage; CI provides that evidence. If the CI secret
-is absent, repair the CI configuration through its authorized setup workflow; never lower
-the gate, replace real fingerprints with placeholders, or copy the value into the checkout.
+Mandatory private institutional coverage runs on protected main using the
+`disclosure` environment. Require **Trusted institutional data** and **Secret scan**
+on the exact reviewed PR head. The local public-policy scan cannot satisfy the trusted
+check. If the environment secret is missing, use the setup path in [SECURITY.md](SECURITY.md).
 
 ## Tag verification and publication
 
 Fetch and fast-forward main to the merge revision; require `HEAD == origin/main` and a
-clean tracked worktree. Rerun `bash scripts/check.sh` on that exact revision, then:
+clean tracked worktree. Rerun `bash scripts/check.sh` on that exact revision. Wait for the four required checks on
+the merged commit before creating the tag. The tag rules enforce those checks at creation
+and allow only the designated release actor to create matching tags. Then:
 
 ```sh
 python3 scripts/release.py --tag "$RELEASE_VERSION"
@@ -85,8 +82,8 @@ git ls-remote --tags origin "refs/tags/$RELEASE_VERSION" "refs/tags/$RELEASE_VER
 
 Require an annotated tag whose peeled SHA equals the verified merge SHA. Select the
 push-triggered `Verify Release` run for that exact tag and SHA, wait for success, and
-read back its event, head SHA, conclusion, and URL. Require the `Secret scan` and
-`Institutional data` tag checks on that exact SHA before publishing. Verify Release validates metadata,
+read back its event, head SHA, conclusion, and URL. Require the tag-triggered `Secret scan` and the protected disclosure run for the tag
+on that exact SHA before publishing. Verify Release validates metadata,
 runs all checks and the skill quality gate, then compares two reproducible catalog
 exports, including the manifest, package contents and checksums. Local tasks, reports, logs, and caches must not be tracked.
 

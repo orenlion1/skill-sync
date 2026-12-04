@@ -42,25 +42,3 @@ jobs:
         run: python3 scripts/test_secret_scan.py
       - name: Scan reachable blobs, paths, refs, and commit and tag metadata
         run: bash scripts/scan-secrets.sh .
-
-  institutional-data:
-    name: Institutional data
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: '3.14'
-      - name: Run disclosure-gate regression tests
-        run: python3 -m unittest discover -s tests -p test_institutional_scan.py -v
-      - name: Scan index, historical trees, refs, and all commit and tag metadata
-        env:
-          DISCLOSURE_PRIVATE_FINGERPRINTS: ${{ secrets.DISCLOSURE_PRIVATE_FINGERPRINTS }}
-        # Fork and Dependabot runs receive no private secret and must remain blocked.
-        # Maintainers review and import changes into a trusted branch before merging.
-        run: |
-          python3 scripts/scan-institutional-data.py --require-private-fingerprints
