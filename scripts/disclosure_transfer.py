@@ -17,7 +17,7 @@ SECRET = 'DISCLOSURE_PRIVATE_FINGERPRINTS'
 WORKFLOW = 'transfer-disclosure-fingerprints.yml'
 WORKFLOW_PATH = '.github/workflows/' + WORKFLOW
 MARKER = '# Managed by skill-sync disclosure transfer; contains a public recipient key only.\n'
-REQUIREMENTS = 'PyNaCl==1.6.1 cffi==2.0.0 pycparser==2.23'
+REQUIREMENTS = 'PyNaCl==1.6.2 cffi==2.0.0 pycparser==2.23'
 
 
 def api(path, method='GET', payload=None, binary=False):
