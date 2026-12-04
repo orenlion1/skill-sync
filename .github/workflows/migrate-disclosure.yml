@@ -17,7 +17,8 @@ jobs:
         with:
           python-version: '3.14'
       - name: Install the encryption dependencies
-        run: python3 -m pip install --only-binary=:all: PyNaCl==1.6.2 cffi==2.0.0 pycparser==2.23
+        run: |
+          python3 -m pip install --only-binary=:all: PyNaCl==1.6.2 cffi==2.0.0 pycparser==2.23
       - name: Seal for the protected environment
         env:
           FINGERPRINTS: ${{ secrets.DISCLOSURE_PRIVATE_FINGERPRINTS }}
