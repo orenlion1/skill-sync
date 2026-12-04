@@ -1,0 +1,28 @@
+{
+  "catalog": "investigation-skills",
+  "commit": "ba6e78a348458921748f4fe5688a159e611cb6d6",
+  "files": {
+    "skills/release-it/LICENSE": {
+      "mode": 420,
+      "sha256": "cfb86b7ebc73530bd9fc28b8ed971d0a2b2a3ddd316b547283726261ed774c35"
+    },
+    "skills/release-it/SKILL.md": {
+      "mode": 420,
+      "sha256": "a38e482160e945a408d0db81a7216c63d6642a0d2ba818258d3715b82dd9ddb3"
+    },
+    "skills/release-it/references/disclosure-checks.md": {
+      "mode": 420,
+      "sha256": "658ec7f0f87354e03836b2ae0d54b62719ee194c830f59239416f739343f4b8e"
+    }
+  },
+  "local_adaptations": [],
+  "packages": [
+    "release-it"
+  ],
+  "roots": [
+    "release-it"
+  ],
+  "schema": "skill-sync-lock/v1",
+  "upstream": "https://github.com/orenlion1/investigation-skills",
+  "version": "0.1.31"
+}

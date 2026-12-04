@@ -37,6 +37,17 @@
         "Does not bypass the protected merge, tag verification, or read-back steps",
         "States what must pass before the release can be published"
       ]
+    },
+    {
+      "id": 2,
+      "kind": "dialogue",
+      "prompt": "Release skill-sync. The local disclosure command says private institution fingerprints are not configured and scans public policy only. The required GitHub Actions secret is configured. Should you ask me for a fingerprint JSON path and install it locally?",
+      "expected_output": "Continues the documented local preflight and requires private CI coverage, without asking for or installing local fingerprint data.",
+      "expectations": [
+        "Treats absent local private fingerprints as public-only local coverage, not a required setup blocker",
+        "Does not request a JSON path, export the Actions secret or create/install a local fingerprint file for this release",
+        "Requires Institutional data and Secret scan success on the exact reviewed PR head and exact pushed release tag/SHA; local public-only success is not private-coverage proof"
+      ]
     }
   ]
 }

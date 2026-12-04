@@ -32,6 +32,10 @@ class TransferTests(unittest.TestCase):
         self.assertNotIn('secrets.GITHUB_TOKEN', workflow)
         self.assertNotIn('contents: write', workflow)
 
+    def test_workflow_dependency_pins_match_test_requirements(self):
+        declared = ' '.join((ROOT / 'scripts/requirements-transfer.txt').read_text().splitlines())
+        self.assertEqual(transfer.REQUIREMENTS, declared)
+
     def test_invalid_keys_fail_without_workflow(self):
         for key in ({'key_id':'1','key':'bad'}, {'key_id':'bad\nkey','key':self.key()['key']}):
             with self.assertRaises(ValueError):
