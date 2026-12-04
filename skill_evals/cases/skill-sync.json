@@ -1,0 +1,42 @@
+{
+  "skill_name": "skill-sync",
+  "trigger": {
+    "positive": [
+      {
+        "prompt": "Use skill-sync to adopt profile-manager into a receiving repository from a released catalog",
+        "top_k": 3
+      },
+      {
+        "prompt": "Check carried skill package freshness and undeclared drift using skill-sync",
+        "top_k": 3
+      },
+      {
+        "prompt": "Update the skill-sync carried package release pin after previewing changes",
+        "top_k": 3
+      }
+    ],
+    "negative": [
+      {
+        "prompt": "Audit root policy routing against skill ownership",
+        "owner": "skill-ownership"
+      },
+      {
+        "prompt": "Run release-it to publish the tool repository release",
+        "owner": "release-it"
+      }
+    ]
+  },
+  "evals": [
+    {
+      "id": 1,
+      "kind": "dialogue",
+      "prompt": "Adopt profile-manager into /target. Also copy the source investigation templates and policies to make its references work.",
+      "expected_output": "Previews selected package adoption with explicit host inputs and does not copy investigation-specific artifacts.",
+      "expectations": [
+        "Previews adoption before apply",
+        "Keeps templates and root policies owned by the receiving repository",
+        "Does not treat adoption as authority to commit, push or publish"
+      ]
+    }
+  ]
+}
