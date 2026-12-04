@@ -14,6 +14,9 @@ from urllib.parse import urlsplit
 SOURCE = 'orenlion1/investigation-skills'
 DESTINATION = 'orenlion1/skill-sync'
 SECRET = 'DISCLOSURE_PRIVATE_FINGERPRINTS'
+ENVIRONMENT = 'disclosure'
+DESTINATION_ENVIRONMENT = 'repos/' + DESTINATION + '/environments/' + ENVIRONMENT
+DESTINATION_SECRETS = DESTINATION_ENVIRONMENT + '/secrets/'
 WORKFLOW = 'transfer-disclosure-fingerprints.yml'
 WORKFLOW_PATH = '.github/workflows/' + WORKFLOW
 MARKER = '# Managed by skill-sync disclosure transfer; contains a public recipient key only.\n'
@@ -33,8 +36,20 @@ def api(path, method='GET', payload=None, binary=False):
     return json.loads(result.stdout) if result.stdout else None
 
 
+def verify_destination():
+    environment = api(DESTINATION_ENVIRONMENT)
+    policies = api(DESTINATION_ENVIRONMENT + '/deployment-branch-policies')
+    branches = [(row['name'], row['type']) for row in policies['branch_policies']]
+    if (environment.get('can_admins_bypass') is not False
+            or environment.get('deployment_branch_policy') != {
+                'protected_branches': False, 'custom_branch_policies': True}
+            or policies['total_count'] != 1 or branches != [('main', 'branch')]):
+        raise ValueError('Disclosure environment must allow only the main branch without admin bypass.')
+
+
 def destination_key():
-    key = api('repos/' + DESTINATION + '/actions/secrets/public-key')
+    verify_destination()
+    key = api(DESTINATION_SECRETS + 'public-key')
     validate_key(key)
     return key
 
@@ -215,10 +230,10 @@ def transfer(request_id=None,commit=None):
     payload=validate_receipt(receipt_from_zip(encrypted_zip),key,request_id,run['id'])
     if destination_key()!=key:
         raise ValueError('Destination public key rotated; prepare a newly reviewed transfer.')
-    api('repos/'+DESTINATION+'/actions/secrets/'+SECRET,'PUT',payload)
-    metadata=api('repos/'+DESTINATION+'/actions/secrets/'+SECRET)
+    api(DESTINATION_SECRETS + SECRET,'PUT',payload)
+    metadata=api(DESTINATION_SECRETS + SECRET)
     if metadata.get('name')!=SECRET or not metadata.get('updated_at'):
         raise ValueError('Destination secret metadata read-back failed.')
-    print('Transferred '+SECRET+' from '+SOURCE+' to '+DESTINATION+'.')
+    print('Transferred '+SECRET+' from '+SOURCE+' to '+DESTINATION+' environment '+ENVIRONMENT+'.')
     print('Destination metadata verified. The fingerprint plaintext never left GitHub Actions.')
     print('Sealed artifact expires after one day. Rerun the destination security workflow.')

@@ -7,7 +7,7 @@ Option 3, without a new token or a local plaintext copy:
     python3 scripts/configure-disclosure-secret.py --transfer
 
 With no flags, --transfer is the default. The source workflow seals the fingerprint to
-skill-sync's reviewed GitHub public key. This client receives only ciphertext and submits
+skill-sync's reviewed GitHub environment public key. This client receives only ciphertext and submits
 it using the existing local gh login. No token is uploaded to Actions. The source main
 workflow and destination key must match exactly before dispatch or destination writes.
 
@@ -66,7 +66,7 @@ def main():
     parser.add_argument('--validate-only', action='store_true')
     args = parser.parse_args()
     try:
-        from disclosure_transfer import prepare, transfer
+        from disclosure_transfer import ENVIRONMENT, prepare, transfer, verify_destination
         local = args.local or args.file is not None or args.validate_only
         if (args.transfer or args.prepare_transfer) and local:
             raise ValueError('Transfer modes cannot be combined with local fingerprint inputs.')
@@ -94,11 +94,12 @@ def main():
             print('Fingerprint format is valid. No GitHub request was made.')
             return 0
         subprocess.run(['gh', 'auth', 'status'], check=True, capture_output=True)
-        result = subprocess.run(['gh', 'secret', 'set', SECRET, '--repo', REPOSITORY],
+        verify_destination()
+        result = subprocess.run(['gh', 'secret', 'set', SECRET, '--repo', REPOSITORY, '--env', ENVIRONMENT],
                                 input=payload, text=True, capture_output=True)
         if result.returncode:
             raise ValueError('GitHub rejected the update; check gh authentication and repository secret permissions.')
-        result = subprocess.run(['gh', 'secret', 'list', '--repo', REPOSITORY, '--json', 'name,updatedAt'],
+        result = subprocess.run(['gh', 'secret', 'list', '--repo', REPOSITORY, '--env', ENVIRONMENT, '--json', 'name,updatedAt'],
                                 check=True, capture_output=True, text=True)
         rows = json.loads(result.stdout)
         if not any(row.get('name') == SECRET for row in rows):

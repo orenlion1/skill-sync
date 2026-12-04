@@ -13,3 +13,5 @@
 /scripts/seal_disclosure.py @orenlion1
 /scripts/requirements-transfer.txt @orenlion1
 /tests/test_disclosure_transfer.py @orenlion1
+/scripts/disclosure_inventory.py @orenlion1
+/tests/test_disclosure_inventory.py @orenlion1

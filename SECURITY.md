@@ -24,11 +24,9 @@ Before the initial commit, the institutional preflight can run with
 
 ## GitHub gates
 
-[Security](.github/workflows/security.yml) runs on pull requests, merge queues, all branch
-and tag pushes, and manual dispatch. It has read-only permissions, a dedicated private-fingerprint secret used only by the disclosure
-scanner, disabled checkout credential persistence, full-depth fetches, SHA-pinned actions,
-and a checksum-pinned standalone Gitleaks release. It uses `pull_request`, never privileged
-`pull_request_target`, and uploads no scanner output or sensitive findings as artifacts.
+[Security](.github/workflows/security.yml) runs on pull requests, merge queues, branch and
+tag pushes, and manual dispatch. It uses read-only permissions, full-depth fetches,
+SHA-pinned actions, and a checksum-pinned Gitleaks release. Checkout credentials are cleared.
 
 - **Secret scan** first runs `python3 scripts/test_secret_scan.py`, then
   `bash scripts/scan-secrets.sh .`. The real-scanner tests exercise deleted credentials,
@@ -41,23 +39,20 @@ and a checksum-pinned standalone Gitleaks release. It uses `pull_request`, never
   blob, commit, and tag object, including intermediate annotations without their own refs.
   Every reachable tree's unquoted paths and all ref names are scanned as text too.
   Exports use object IDs as filenames and never materialize repository paths or symlinks.
-- **Institutional data** tests the disclosure controls, then scans the index, all reachable
-  commit trees, branch/ref names, and commit and annotated-tag metadata, including every
-  annotation in a nested tag chain even when only its outer ref remains. It blocks private
-  artifact paths even if force-added, non-public email addresses, unreviewed URL hosts,
-  account and ticket identifiers, and configured institution-name fingerprints. Identifier
-  checks also inspect URL paths, queries, and fragments after one URL-decoding pass;
-  an approved URL host does not exempt its embedded identifiers. Symlinks,
-  submodules, oversize objects, and unreviewed binary content fail closed. Binary exceptions
-  require an exact path and SHA-256 digest in the reviewed policy. Scanner failures omit
-  matched content and paths, including filenames that could contain workflow commands.
+- **Trusted institutional data** runs from the protected default-branch revision when the
+  Security workflow completes. It fetches the triggering commit's Git objects into an
+  isolated bare repository. It reads candidate contents as data and posts its verdict to
+  that exact commit. The scanner checks reachable commit trees and metadata. Private paths,
+  symlinks, submodules, oversize objects, and unreviewed binary content fail closed.
+  A binary approval binds the exact path and SHA-256 digest. Findings omit matched
+  content and paths.
 
-After choosing the new GitHub destination, require **Secret scan**, **Institutional data**,
-**Tests**, and **Skill Quality Gate** in its branch rules. Require code-owner review for
-workflow, scanner, hook, and policy changes, disallow direct pushes and protection bypasses,
-and restrict release tags. Review the destination's native secret protection and push
-protection options separately. Local YAML and CODEOWNERS cannot activate hosted protections.
-Do not publish a release until both security checks pass on its exact tag SHA.
+Require **Secret scan**, **Trusted institutional data**, **Tests**, and
+**Skill Quality Gate** on main and before stable tag creation. Keep the tag-creator
+restriction in a separate ruleset so its designated actor cannot bypass the checks
+or tag immutability. Require code-owner review for workflow, scanner, hook, and policy
+changes. Before publishing a GitHub Release, also require the tag-triggered verification
+runs on its exact tag and SHA.
 
 ## Disclosure policy
 
@@ -73,14 +68,15 @@ plus the normalized length. The scanner hashes sliding windows, detecting names 
 domains, longer identifiers, or punctuation-separated text. Fingerprints avoid committing the
 literal names; they do not hide easily guessed names from dictionary attacks, so real
 fingerprints are never committed. The public policy holds only a placeholder. The scanner adds
-a JSON list of `{"length", "sha256"}` entries from `DISCLOSURE_PRIVATE_FINGERPRINTS`: CI
-reads it from the repository secret of that name and requires it on every run. Fork and
-Dependabot pull requests receive no private secret, so their required **Institutional data**
-check fails closed even when public-policy checks would pass. After reviewing all proposed
-code, workflows, and tests, a maintainer may import the reviewed changes into a trusted branch
-in this repository and open a replacement PR. Require all checks, including private disclosure
-coverage, on that replacement's exact head before merging. Never pass secrets to fork code,
-use a privileged PR trigger, skip the required check, or merge first and rely on a later scan.
+a JSON list of `{"length", "sha256"}` entries from the `DISCLOSURE_PRIVATE_FINGERPRINTS`
+secret in the `disclosure` GitHub environment. Restrict deployments to the `main` branch
+with admin bypass disabled. Do not store this secret at repository scope. The protected
+workflow can scan fork or Dependabot commits without giving those workflows the secret.
+Branch writers should be trusted to publish GitHub Actions commit statuses.
+
+Use `python3 scripts/configure-disclosure-secret.py --local` with an approved input to
+rotate the environment value. A GitHub-side transfer requires the source workflow to be
+reviewed against the environment recipient key before dispatch.
 The local `scripts/check-disclosure.sh` reads fingerprints from
 `~/.config/disclosure/private-fingerprints.json` (or
 `DISCLOSURE_PRIVATE_FINGERPRINTS_FILE`) and warns when it is absent. Do not submit the original values to a
@@ -93,10 +89,11 @@ tests; test fixtures assemble prohibited examples only in disposable repositorie
 
 ## Coverage and response
 
-The gates inspect only available local/fetched refs and staged Git objects. They cannot
-inspect deleted server-retained objects, other clones, GitHub PR retention, issues, wikis,
-releases, Actions logs/artifacts, or ignored local evidence. Do not infer hosted cleanup
-from a passing local scan. Unknown institutional names, semantic disclosures, novel secret
+Before changing visibility, dispatch **Protected Disclosure** on main. The manual run
+scans the advertised Git refs and retained repository metadata, PRs, issues, release notes,
+and Actions logs using the private fingerprints. Review the public scanner results as well.
+Wikis, deleted server-retained objects, other clones, and ignored local evidence are
+outside this run. Discussions and retained assets require separate review. Unknown institutional names, semantic disclosures, novel secret
 formats, and encoded/steganographic content still require human review. Reviewed binary
 approvals are not OCR or content analysis.
 

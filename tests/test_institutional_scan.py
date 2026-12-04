@@ -223,36 +223,6 @@ class InstitutionalScanTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertNotIn(invalid, result.stdout + result.stderr)
 
-    def test_required_workflow_gate_never_falls_back_to_public_only(self):
-        # Execute the workflow's actual scan shell against a disposable repository.
-        workflow = (ROOT / '.github/workflows/security.yml').read_text()
-        block = workflow.rsplit('        run: |\n', 1)[1]
-        command = '\n'.join(line[10:] for line in block.splitlines())
-        (self.repo / 'scripts').symlink_to(ROOT / 'scripts', target_is_directory=True)
-        canonical = 'syntheticinstitution'
-        private = json.dumps([{
-            'length': len(canonical), 'sha256': hashlib.sha256(canonical.encode()).hexdigest()}])
-        environment = {k: v for k, v in os.environ.items()
-                       if k != 'DISCLOSURE_PRIVATE_FINGERPRINTS'}
-        # Fork and Dependabot runs must fail even when their public content is clean.
-        for withheld in ('true', 'false'):
-            with self.subTest(withheld=withheld):
-                result = subprocess.run(['bash', '-e', '-c', command], cwd=self.repo,
-                                        env=dict(environment, SECRETS_WITHHELD=withheld),
-                                        capture_output=True, text=True, timeout=30)
-                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-        environment['DISCLOSURE_PRIVATE_FINGERPRINTS'] = private
-        result = subprocess.run(['bash', '-e', '-c', command], cwd=self.repo,
-                                env=environment, capture_output=True, text=True, timeout=30)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.write('note.md', 'SYNTHETIC-Institution internal details')
-        self.git('add', 'note.md')
-        result = subprocess.run(['bash', '-e', '-c', command], cwd=self.repo,
-                                env=environment, capture_output=True, text=True, timeout=30)
-        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn('institution-fingerprint', result.stdout)
-        self.assertNotIn('SYNTHETIC', result.stdout + result.stderr)
-
     def test_encoded_institution_in_public_url_is_blocked(self):
         policy = json.loads(POLICY.read_text())
         canonical = 'syntheticinstitution'
