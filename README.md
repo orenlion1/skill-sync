@@ -1,6 +1,6 @@
 # Skill Sync
 
-A private, dependency-free tool for publishing and adopting versioned carried skills.
+A tool for publishing and adopting versioned carried skills.
 Canonical skills stay with their source owners. Receiving repositories choose packages,
 review updates and retain their own configuration and workflows.
 
@@ -24,8 +24,8 @@ them in steps 4–5. Copy each request into the agent. The
 Adopt skill-sync from https://github.com/orenlion1/skill-sync into this repository. If we already carry it, check its release pin and update it only if behind. Preserve declared local adaptations and host configuration. Do not commit the changes.
 ```
 
-The agent obtains a reviewed stable release and carries the complete `skills/skill-sync/`
-folder with its pin. Existing GitHub access is required for this private source repository.
+The agent verifies the published stable release and carries the complete `skills/skill-sync/`
+folder with its pin. Use GitHub CLI with access to the source repository and its Actions runs.
 
 ### 2. Register Skill Sync with the agent
 
@@ -69,6 +69,6 @@ bootstrap, pin, compatibility and failure rules.
 ## Releases and security
 
 [VERSIONING.md](VERSIONING.md) owns protected releases. Tests, Skill Quality Gate, Secret scan
-and Institutional data gate PRs. Workflows use pinned Actions and read-only default tokens.
-Report vulnerabilities through [SECURITY.md](SECURITY.md). This is a private source release,
-not an npm publication. External source catalogs retain their own licenses and access rules.
+and Trusted institutional data gate PRs. Workflows use pinned Actions and read-only default tokens.
+Report vulnerabilities through [SECURITY.md](SECURITY.md). Skill Sync is distributed through
+GitHub source releases. External source catalogs retain their own licenses and access rules.

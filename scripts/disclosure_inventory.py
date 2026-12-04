@@ -1,5 +1,6 @@
 """Collect candidate objects and hosted material without executing their contents."""
 import base64
+from contextlib import redirect_stdout
 import io
 import json
 import os
@@ -31,11 +32,27 @@ def list_rows(path, key=None):
     return [row for page in pages for row in (page[key] if key else page)]
 
 
+def event_payload():
+    return json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_bytes())
+
+
+def private_event():
+    repository = event_payload().get('repository')
+    return isinstance(repository, dict) and repository.get('private') is True
+
+
+def require_repository_visibility(private):
+    # Workflow reruns may carry a payload saved before a visibility change.
+    current = json.loads(run('gh', 'api', 'repos/' + REPOSITORY))
+    if (not isinstance(current, dict) or current.get('full_name') != REPOSITORY
+            or current.get('private') is not private):
+        raise ValueError('current repository visibility differs from the scan policy')
+
+
 def candidate():
-    event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_bytes())
     if os.environ['GITHUB_EVENT_NAME'] == 'workflow_dispatch':
         return None
-    row = event['workflow_run']
+    row = event_payload()['workflow_run']
     sha = row['head_sha']
     if (row['path'].split('@')[0] != '.github/workflows/security.yml'
             or row['repository']['full_name'] != REPOSITORY
@@ -125,43 +142,56 @@ def collect_hosted(directory):
     print(f'Collected {count} completed Actions log attempts and hosted metadata.')
 
 
-def scan(directory):
-    policy = scanner.load_policy(scanner.DEFAULT_POLICY, require_private=True)
+def scan(directory, private):
+    if private:
+        with open(os.devnull, 'w') as sink, redirect_stdout(sink):
+            result = scan_inventory(directory, private=True)
+        verdict = 'blocked publication' if result else 'passed'
+        print(f'Private disclosure scan {verdict}; details omitted.')
+        return result
+    return scan_inventory(directory, private=False)
+
+
+def scan_inventory(directory, private):
+    policy = scanner.load_policy(scanner.DEFAULT_POLICY, require_private=private, include_private=private)
     result = scanner.Scanner(directory / 'history.git', policy).scan(staged=False)
-    hosted = directory / 'hosted'
-    if not hosted.exists():
-        event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_bytes())
-        name = event['workflow_run']['head_branch'] or ''
+    if os.environ['GITHUB_EVENT_NAME'] == 'workflow_run':
+        name = event_payload()['workflow_run']['head_branch'] or ''
         if scanner.content_rules(name, policy):
             print('Candidate ref metadata blocked; details omitted.')
             return 1
         return result
-    hits = 0
-    for path in hosted.iterdir():
+    hit = False
+    for path in (directory / 'hosted').iterdir():
         text = path.read_text(errors='strict')
-        hits += any(
-            'institution-fingerprint' in scanner.content_rules(line, policy)
-            for line in text.splitlines()
-        )
-    if hits:
-        print(f'Private fingerprint match in {hits} hosted inputs; details omitted.')
-    else:
-        print('Private fingerprint scan passed for hosted metadata and Actions logs.')
-    return int(bool(result or hits))
+        if any('institution-fingerprint' in scanner.content_rules(line, policy)
+               for line in text.splitlines()):
+            hit = True
+    return int(bool(result or hit))
+
+
+def require_mode(private):
+    if private != private_event() or (not private and os.environ['GITHUB_EVENT_NAME'] != 'workflow_run'):
+        raise ValueError('invalid disclosure policy mode for event')
 
 
 def main():
     try:
         command = sys.argv[1]
         directory = Path(os.environ['RUNNER_TEMP']) / 'disclosure-inventory'
-        if command == 'collect':
+        if command in ('collect-public', 'collect-private'):
+            private = command == 'collect-private'
+            require_mode(private)
+            require_repository_visibility(private)
             sha = candidate()
             directory.mkdir(mode=0o700)
             fetch_git(directory / 'history.git', sha)
             if sha is None:
                 collect_hosted(directory / 'hosted')
-        elif command == 'scan':
-            return scan(directory)
+        elif command in ('scan-public', 'scan-private'):
+            private = command == 'scan-private'
+            require_mode(private)
+            return scan(directory, private)
         elif command == 'report':
             sha = candidate()
             if sha is None:

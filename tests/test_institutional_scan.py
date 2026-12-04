@@ -223,6 +223,40 @@ class InstitutionalScanTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertNotIn(invalid, result.stdout + result.stderr)
 
+    def test_short_alias_matches_only_contiguous_text_or_complete_fragments(self):
+        alias = 'qzx'
+        private = json.dumps([{
+            'length': len(alias), 'sha256': hashlib.sha256(alias.encode()).hexdigest()}])
+        for unrelated in ('unliq Zxample', 'unlq\nZxample', 'unliq.Zxample', 'unliq(Zxample)'):
+            self.write('note.md', unrelated)
+            self.git('add', '.')
+            self.assertEqual(self.scan('--staged', private=private).returncode, 0)
+        for identifier in ('prefixQZXsuffix', 'Q.Z.X', 'Q-ZX', 'QZ_X', 'Q Z X',
+                           'https://github.com/?q=Q%2EZ%2EX'):
+            self.write('note.md', identifier)
+            self.git('add', '.')
+            result = self.scan('--staged', private=private)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn('institution-fingerprint', result.stdout)
+
+    def test_short_alias_ignores_signature_payload_but_scans_commit_message(self):
+        tree = self.git('rev-parse', 'HEAD^{tree}').stdout.decode().strip()
+        parent = self.git('rev-parse', 'HEAD').stdout.decode().strip()
+        private = json.dumps([{'length': 3, 'sha256': hashlib.sha256(b'qzx').hexdigest()}])
+        headers = '\n'.join((
+            f'tree {tree}', f'parent {parent}',
+            'author Fixture <fixture@example.invalid> 1700000000 +0000',
+            'committer Fixture <fixture@example.invalid> 1700000000 +0000',
+            'gpgsig -----BEGIN PGP SIGNATURE-----', ' ', ' bQZX1234',
+            ' -----END PGP SIGNATURE-----', '', '',
+        ))
+        for message, expected in (('Public commit\n', 0), ('Mentions QZX\n', 1)):
+            self.write('commit-object', headers + message)
+            oid = self.git('hash-object', '-t', 'commit', '-w', 'commit-object').stdout.decode().strip()
+            self.git('update-ref', 'refs/heads/signature-fixture', oid)
+            result = self.scan(private=private)
+            self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+
     def test_encoded_institution_in_public_url_is_blocked(self):
         policy = json.loads(POLICY.read_text())
         canonical = 'syntheticinstitution'

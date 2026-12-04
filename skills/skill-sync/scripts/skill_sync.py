@@ -12,6 +12,7 @@ import unicodedata
 
 from catalog import (closure, encoded, entry, export, loads, name, read_tree, relative,
                      require, selected_files, snapshot, upstream_url, version_key)
+from publishers import canonical_url, resolve_release, source_identity
 from releases import Releases
 
 LOCK_SCHEMA = 'skill-sync-lock/v1'
@@ -179,14 +180,18 @@ def operate(args):
     require(root.is_dir() and not root.is_symlink(), 'receiving repository must be a real directory')
     require(subprocess.run(['git', '-C', str(root), 'rev-parse', '--show-toplevel'], capture_output=True).stdout.decode().strip()
             == str(root.resolve()), 'target must be a Git repository root')
-    releases = Releases(args.upstream)
-    version = args.to or releases.latest
+    require(not args.apply or (args.to and args.expect_commit),
+            'apply requires --to and --expect-commit from the reviewed preview')
+    source, protocol, publisher = source_identity(args.upstream, args.upstream_url)
+    version, expected_commit, latest = resolve_release(publisher, args.to, args.expect_commit)
+    releases = Releases(source, protocol)
+    require(releases.tags.get(version) == expected_commit, 'Git transport differs from the verified release commit')
     commit, manifest, tree = releases.read(version)
     lock_path = safe_path(root, 'policy/skill-sync/' + manifest['id'] + '.json')
     lock = read_lock(root, manifest['id'])
     if lock:
+        require(canonical_url(lock['upstream']) == publisher, 'cannot change pinned upstream')
         verify_lock(lock, releases)
-        require(not args.upstream_url or upstream_url(args.upstream_url) == lock['upstream'], 'cannot change pinned upstream')
         require(version_key(version) >= version_key(lock['version']), 'refusing release downgrade')
     else:
         require(args.command == 'adopt', 'no lock; adopt selected skills first')
@@ -194,7 +199,7 @@ def operate(args):
     require(bool(roots), 'adoption requires --skill')
     require(set(roots) <= set(manifest['roots']), 'selected package is not an adoptable root')
     packages = closure(manifest, roots)
-    url = lock['upstream'] if lock else upstream_url(args.upstream_url or args.upstream)
+    url = lock['upstream'] if lock else publisher
     files = selected_files(manifest, packages, tree, url)
     expected = {p: entry(*v) for p, v in files.items()}
     before = local_files(root, sorted(set(packages) | set(lock['packages'] if lock else [])))
@@ -206,8 +211,8 @@ def operate(args):
         require(not safe_path(root, 'skills/' + package).exists(), 'unmanaged package collision: ' + package)
     adaptations = lock['local_adaptations'] if lock else []
     unchanged = lock is not None and roots == lock['roots'] and expected == lock['files'] and packages == lock['packages']
-    result = {'catalog': manifest['id'], 'current': lock['version'] if lock else None,
-              'latest': releases.latest, 'target': version, 'packages': packages, 'roots': roots,
+    result = {'catalog': manifest['id'], 'upstream': url, 'current': lock['version'] if lock else None,
+              'latest': latest, 'target': version, 'commit': commit, 'packages': packages, 'roots': roots,
               'status': 'drift' if undeclared else 'current' if unchanged else 'update-available',
               'drift': undeclared, 'apply': bool(args.apply),
               'host_files': sorted({p for package in packages for p in manifest['packages'][package]['host_files']}),
@@ -240,8 +245,9 @@ def main():
         sub = commands.add_parser(command)
         sub.add_argument('--repository', required=True)
         sub.add_argument('--upstream', required=True)
-        sub.add_argument('--upstream-url')
-        sub.add_argument('--to')
+        sub.add_argument('--upstream-url', help='canonical publisher URL when using a local Git mirror')
+        sub.add_argument('--to', help='stable release version')
+        sub.add_argument('--expect-commit', help='reviewed full release commit SHA')
         sub.add_argument('--skill', action='append')
         sub.add_argument('--apply', action='store_true')
     args = parser.parse_args()

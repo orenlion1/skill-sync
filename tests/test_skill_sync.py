@@ -1,5 +1,6 @@
 """Public CLI tests using real Git releases and isolated receiving repositories."""
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -52,15 +53,23 @@ class SyncTests(unittest.TestCase):
         git(self.source, 'commit', '-m', 'Fixture release ' + version)
         git(self.source, 'tag', '-a', version, '-m', version)
 
-    def run_cli(self, command, *args, code=0):
+    def run_cli(self, command, *args, code=0, bind=True, publisher='https://example.invalid/fixture', env=None):
+        options = ['--upstream-url', publisher, *args]
+        if bind:
+            if '--to' in options:
+                version = options[options.index('--to') + 1]
+            else:
+                version = git(self.source, 'tag', '--sort=-version:refname').splitlines()[0]
+                options.extend(['--to', version])
+            if '--expect-commit' not in options:
+                options.extend(['--expect-commit', git(self.source, 'rev-parse', version + '^{commit}')])
         result = subprocess.run([sys.executable, str(CLI), command, '--repository', str(self.target),
-                                 '--upstream', str(self.source), *args], capture_output=True, text=True)
+                                 '--upstream', str(self.source), *options], capture_output=True, text=True, env=env)
         self.assertEqual(result.returncode, code, result.stderr + result.stdout)
         return json.loads(result.stdout) if code in (0, 3, 4) else result.stderr
 
     def adopt(self, *args, code=0):
-        return self.run_cli('adopt', '--upstream-url', 'https://github.com/example/fixture',
-                            '--skill', 'profile-manager', *args, code=code)
+        return self.run_cli('adopt', '--skill', 'profile-manager', *args, code=code)
 
     def lock(self):
         return self.target / 'policy/skill-sync/fixture.json'
@@ -68,6 +77,7 @@ class SyncTests(unittest.TestCase):
     def test_preview_adopt_dependencies_and_repeat(self):
         preview = self.adopt()
         self.assertEqual(preview['packages'], ['profile-manager', 'support'])
+        self.assertEqual(preview['commit'], git(self.source, 'rev-parse', '1.0.0^{commit}'))
         self.assertFalse((self.target / 'skills').exists())
         self.adopt('--apply')
         self.assertTrue((self.target / 'skills/support/SKILL.md').is_file())
@@ -76,6 +86,100 @@ class SyncTests(unittest.TestCase):
         self.adopt('--apply')
         self.assertEqual(before, self.lock().read_bytes())
         self.run_cli('check')
+
+    def github_environment(self, responses):
+        directory = self.base / 'bin'
+        directory.mkdir(exist_ok=True)
+        cli = directory / 'gh'
+        cli.write_text('#!' + sys.executable + '\n'
+                       'import json, sys\n'
+                       'from pathlib import Path\n'
+                       'responses = json.loads(Path(__file__).with_name("api.json").read_text())\n'
+                       'if sys.argv[-1] not in responses:\n'
+                       '    sys.exit(1)\n'
+                       'print(json.dumps(responses[sys.argv[-1]]))\n')
+        cli.chmod(0o755)
+        (directory / 'api.json').write_text(json.dumps(responses))
+        return dict(os.environ, PATH=str(directory) + os.pathsep + os.environ['PATH'])
+
+    def github_responses(self, repository, version):
+        endpoint = 'repos/' + repository
+        commit = git(self.source, 'rev-parse', version + '^{commit}')
+        tag = git(self.source, 'rev-parse', 'refs/tags/' + version)
+        return {endpoint: {'full_name': repository}, endpoint + '/releases?per_page=100': [[
+                    {'tag_name': version, 'draft': False, 'prerelease': False, 'published_at': '2026-01-01T00:00:00Z'}]],
+                endpoint + '/git/ref/tags/' + version: {
+                    'ref': 'refs/tags/' + version, 'object': {'type': 'tag', 'sha': tag}},
+                endpoint + '/git/tags/' + tag: {'sha': tag, 'object': {'type': 'commit', 'sha': commit}}}
+
+    def test_github_uses_highest_published_stable_release_and_binds_apply(self):
+        self.release('1.1.0')
+        repository = 'example/fixture'
+        publisher = 'https://github.com/' + repository
+        responses = self.github_responses(repository, '1.0.0')
+        responses['repos/' + repository + '/releases?per_page=100'].append([
+            {'tag_name': '1.1.0', 'draft': True, 'prerelease': False, 'published_at': None},
+            {'tag_name': '1.2.0', 'draft': False, 'prerelease': True, 'published_at': '2026-02-01T00:00:00Z'},
+        ])
+        env = self.github_environment(responses)
+        preview = self.run_cli('adopt', '--skill', 'profile-manager', bind=False, publisher=publisher, env=env)
+        self.assertEqual(preview['target'], '1.0.0')
+        self.assertIn('no published stable release', self.run_cli(
+            'adopt', '--skill', 'profile-manager', '--to', '1.1.0', code=1, bind=False, publisher=publisher, env=env))
+        self.assertIn('apply requires', self.run_cli(
+            'adopt', '--skill', 'profile-manager', '--apply', code=1, bind=False, publisher=publisher, env=env))
+        self.run_cli('adopt', '--skill', 'profile-manager', '--apply', '--to', preview['target'],
+                     '--expect-commit', preview['commit'], bind=False, publisher=publisher, env=env)
+        self.assertEqual(json.loads(self.lock().read_bytes())['commit'], preview['commit'])
+
+    def test_github_rejects_mirror_commit_and_different_lock_publisher(self):
+        self.adopt('--apply')
+        lock_before = self.lock().read_bytes()
+        self.write('skills/profile-manager/new.txt', 'new')
+        self.release('1.1.0')
+        repository = 'example/fixture'
+        publisher = 'https://github.com/' + repository
+        responses = self.github_responses(repository, '1.1.0')
+        tag = git(self.source, 'rev-parse', 'refs/tags/1.1.0')
+        tag_data = responses['repos/' + repository + '/git/tags/' + tag]['object']
+        tag_data['sha'] = git(self.source, 'rev-parse', '1.0.0^{commit}')
+        rejected = self.run_cli('update', '--to', '1.1.0', '--expect-commit', tag_data['sha'], '--apply', code=1,
+                                bind=False, publisher=publisher, env=self.github_environment(responses))
+        self.assertIn('Git transport differs', rejected)
+        tag_data['sha'] = git(self.source, 'rev-parse', '1.1.0^{commit}')
+        rejected = self.run_cli('update', '--to', '1.1.0', '--expect-commit', tag_data['sha'], '--apply', code=1,
+                                bind=False, publisher=publisher, env=self.github_environment(responses))
+        self.assertIn('cannot change pinned upstream', rejected)
+        self.assertEqual(self.lock().read_bytes(), lock_before)
+        self.assertFalse((self.target / 'skills/profile-manager/new.txt').exists())
+
+    def test_own_github_release_requires_success_on_exact_tag_and_commit(self):
+        repository = 'orenlion1/skill-sync'
+        publisher = 'https://github.com/' + repository
+        commit = git(self.source, 'rev-parse', '1.0.0^{commit}')
+        responses = self.github_responses(repository, '1.0.0')
+        endpoint = ('repos/' + repository + '/actions/workflows/release.yml/runs?per_page=100'
+                    '&event=push&status=success&branch=1.0.0&head_sha=' + commit)
+        run = {'event': 'push', 'head_branch': '1.0.0', 'head_sha': commit, 'conclusion': 'failure',
+               'head_repository': {'full_name': repository}}
+        responses[endpoint] = {'workflow_runs': [run]}
+        options = ['--skill', 'profile-manager', '--to', '1.0.0', '--expect-commit', commit, '--apply']
+        rejected = self.run_cli('adopt', *options, code=1, bind=False, publisher=publisher,
+                                env=self.github_environment(responses))
+        self.assertIn('no successful exact-tag run', rejected)
+        self.assertFalse(self.lock().exists())
+        run['conclusion'] = 'success'
+        self.run_cli('adopt', *options, bind=False, publisher=publisher, env=self.github_environment(responses))
+
+    def test_offline_selection_requires_explicit_version_and_reviewed_commit(self):
+        rejected = self.run_cli('adopt', '--skill', 'profile-manager', code=1, bind=False)
+        self.assertIn('require explicit --to and trusted --expect-commit', rejected)
+        preview = self.adopt()
+        self.release('1.1.0')
+        rejected = self.run_cli('adopt', '--skill', 'profile-manager', '--to', '1.1.0', '--expect-commit',
+                                preview['commit'], '--apply', code=1, bind=False)
+        self.assertIn('Git transport differs', rejected)
+        self.assertFalse(self.lock().exists())
 
     def test_update_preserves_private_and_host_files_and_handles_deletion(self):
         self.write('skills/profile-manager/old.txt', 'old')

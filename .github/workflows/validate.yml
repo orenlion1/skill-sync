@@ -21,5 +21,5 @@ jobs:
           python-version: '3.14'
       - name: Install pinned transfer test dependencies
         run: |
-          python3 -m pip install --only-binary=:all: -r scripts/requirements-transfer.txt
+          python3 -m pip --isolated install --disable-pip-version-check --ignore-installed -r scripts/requirements-transfer.txt
       - run: bash scripts/check.sh

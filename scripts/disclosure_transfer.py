@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+from textwrap import indent
 import time
 import uuid
 import zipfile
@@ -20,7 +21,6 @@ DESTINATION_SECRETS = DESTINATION_ENVIRONMENT + '/secrets/'
 WORKFLOW = 'transfer-disclosure-fingerprints.yml'
 WORKFLOW_PATH = '.github/workflows/' + WORKFLOW
 MARKER = '# Managed by skill-sync disclosure transfer; contains a public recipient key only.\n'
-REQUIREMENTS = 'PyNaCl==1.6.2 cffi==2.0.0 pycparser==2.23'
 
 
 def api(path, method='GET', payload=None, binary=False):
@@ -68,6 +68,8 @@ def workflow(key):
     validate_key(key)
     sealing = Path(__file__).with_name('seal_disclosure.py').read_text()
     code = ''.join('          '+line+'\n' for line in sealing.splitlines())
+    manifest = Path(__file__).with_name('requirements-transfer.txt').read_text(encoding='utf-8')
+    requirements = indent(manifest, '          ')
     return MARKER + '''name: Transfer disclosure fingerprints
 run-name: Disclosure transfer ${{ inputs.request_id }}
 on:
@@ -90,7 +92,9 @@ jobs:
           python-version: '3.14'
       - name: Install pinned encryption dependencies without source credentials
         run: |
-          python3 -m pip install --disable-pip-version-check --only-binary=:all: ''' + REQUIREMENTS + '''
+          python3 -m pip --isolated install --disable-pip-version-check --ignore-installed \\
+            -r /dev/stdin <<'TRANSFER_REQUIREMENTS'
+''' + requirements + '''          TRANSFER_REQUIREMENTS
       - name: Seal only for orenlion1/skill-sync
         env:
           FINGERPRINTS: ${{ secrets.DISCLOSURE_PRIVATE_FINGERPRINTS }}

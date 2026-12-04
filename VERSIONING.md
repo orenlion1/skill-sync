@@ -61,10 +61,11 @@ When neither is present, the script reports public-policy-only coverage and cont
 That message is not a missing release prerequisite. Do not ask for a fingerprint JSON path,
 export an Actions secret, or create/install a local fingerprint file solely to release.
 
-Mandatory private institutional coverage runs on protected main using the
-`disclosure` environment. Require **Trusted institutional data** and **Secret scan**
-on the exact reviewed PR head. The local public-policy scan cannot satisfy the trusted
-check. If the environment secret is missing, use the setup path in [SECURITY.md](SECURITY.md).
+Require **Trusted institutional data** and **Secret scan** on the exact reviewed PR
+head. While the repository is private, the trusted check requires private coverage
+from protected main using the `disclosure` environment. On a public repository, the
+trusted candidate check uses public policy. Keep private verification in the
+maintainer-only workflow described in [SECURITY.md](SECURITY.md).
 
 ## Tag verification and publication
 
@@ -83,7 +84,8 @@ git ls-remote --tags origin "refs/tags/$RELEASE_VERSION" "refs/tags/$RELEASE_VER
 Require an annotated tag whose peeled SHA equals the verified merge SHA. Select the
 push-triggered `Verify Release` run for that exact tag and SHA, wait for success, and
 read back its event, head SHA, conclusion, and URL. Require the tag-triggered `Secret scan` and the protected disclosure run for the tag
-on that exact SHA before publishing. Verify Release validates metadata,
+on that exact SHA before publishing. Verify Release checks that the annotated tag
+peels to the checkout and that its commit is on main history. It validates metadata,
 runs all checks and the skill quality gate, then compares two reproducible catalog
 exports, including the manifest, package contents and checksums. Local tasks, reports, logs, and caches must not be tracked.
 
