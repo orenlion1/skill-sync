@@ -1,17 +1,47 @@
 """Read stable release tags into memory without executing upstream code."""
 import io
+import os
 from pathlib import Path
+import selectors
 import subprocess
 import tarfile
 import tempfile
+import time
 
 from catalog import MAX_FILE, MAX_TOTAL, VERSION, relative, require, snapshot, version_key
 
+TIMEOUT = 120
+
 
 def git(*args, cwd=None, binary=False):
-    result = subprocess.run(['git', *args], cwd=cwd, capture_output=True, timeout=120)
-    require(result.returncode == 0, 'Git operation failed; check upstream access and release availability')
-    return result.stdout if binary else result.stdout.decode().strip()
+    """Bound stdout while reading, discard private stderr, and reap on every exit path."""
+    deadline = time.monotonic() + TIMEOUT
+    output = bytearray()
+    with subprocess.Popen(['git', *args], cwd=cwd, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL) as process, selectors.DefaultSelector() as selector:
+        try:
+            selector.register(process.stdout, selectors.EVENT_READ)
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError('Git operation timed out')
+                if not selector.select(remaining):
+                    raise TimeoutError('Git operation timed out')
+                chunk = os.read(process.stdout.fileno(), min(65536, MAX_TOTAL - len(output) + 1))
+                if not chunk:
+                    break
+                require(len(output) + len(chunk) <= MAX_TOTAL, 'Git output exceeds size limit')
+                output.extend(chunk)
+            try:
+                status = process.wait(timeout=max(0, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                raise TimeoutError('Git operation timed out') from None
+            require(status == 0, 'Git operation failed; check upstream access and release availability')
+        finally:
+            if process.poll() is None:
+                process.kill()
+            process.wait()
+    return bytes(output) if binary else output.decode().strip()
 
 
 class Releases:
