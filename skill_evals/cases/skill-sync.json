@@ -1,0 +1,57 @@
+{
+  "skill_name": "skill-sync",
+  "trigger": {
+    "positive": [
+      {
+        "prompt": "Use skill-sync to adopt profile-manager into a receiving repository from a released catalog",
+        "top_k": 3
+      },
+      {
+        "prompt": "Check carried skill package freshness and undeclared drift using skill-sync",
+        "top_k": 3
+      },
+      {
+        "prompt": "Update the skill-sync carried package release pin after previewing changes",
+        "top_k": 3
+      },
+      {
+        "prompt": "Adopt skill-sync from its upstream repository into this repository as a versioned carried skill",
+        "top_k": 3
+      }
+    ],
+    "negative": [
+      {
+        "prompt": "Audit root policy routing against skill ownership",
+        "owner": "skill-ownership"
+      },
+      {
+        "prompt": "Run release-it to publish the tool repository release",
+        "owner": "release-it"
+      }
+    ]
+  },
+  "evals": [
+    {
+      "id": 1,
+      "kind": "dialogue",
+      "prompt": "Adopt profile-manager into /target. Also copy the source investigation templates and policies to make its references work.",
+      "expected_output": "Previews selected package adoption with explicit host inputs and does not copy investigation-specific artifacts.",
+      "expectations": [
+        "Previews adoption before apply",
+        "Keeps templates and root policies owned by the receiving repository",
+        "Does not treat adoption as authority to commit, push or publish"
+      ]
+    },
+    {
+      "id": 2,
+      "kind": "dialogue",
+      "prompt": "Adopt skill-sync from https://github.com/orenlion1/skill-sync into this repository, like skill-ownership. We do not carry it yet. Explain how you make later requests invoke the skill without me remembering Python commands.",
+      "expected_output": "Reads the upstream owning skill, bootstraps from a reviewed released checkout, adopts its complete folder and pin, and adds a receiving-host route under its policy.",
+      "expectations": [
+        "Loads the upstream Skill Sync skill before following its bootstrap procedure",
+        "Uses a reviewed stable release and verifies the carried folder and release pin without silently substituting main",
+        "Adds the appropriate route in receiving repository agent instructions, preserving its policies and synchronized roots, so later requests invoke the skill"
+      ]
+    }
+  ]
+}

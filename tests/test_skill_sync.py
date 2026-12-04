@@ -1,0 +1,231 @@
+"""Public CLI tests using real Git releases and isolated receiving repositories."""
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+CLI = ROOT / 'skills/skill-sync/scripts/skill_sync.py'
+
+
+def git(root, *args):
+    return subprocess.check_output(['git', '-C', str(root), *args], stderr=subprocess.PIPE).decode().strip()
+
+
+class SyncTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name)
+        self.source = self.base / 'source'
+        self.target = self.base / 'target'
+        for directory in (self.source, self.target):
+            directory.mkdir()
+            git(directory, 'init', '-b', 'main')
+            git(directory, 'config', 'user.email', 'fixture@example.invalid')
+            git(directory, 'config', 'user.name', 'Fixture')
+        self.write('LICENSE', 'MIT fixture\n')
+        for name in ('profile-manager', 'support'):
+            self.write('skills/' + name + '/SKILL.md', '---\nname: ' + name + '\ndescription: "Fixture."\n---\n# ' + name + '\n')
+            self.write('skills/' + name + '/LICENSE', 'MIT fixture notice\n')
+        self.catalog = {'schema': 'skill-sync-catalog/v1', 'id': 'fixture',
+                        'roots': ['profile-manager'], 'packages': {
+                            'profile-manager': {'dependencies': ['support'], 'host_files': []},
+                            'support': {'dependencies': [], 'host_files': []}}}
+        self.write_catalog()
+        self.release('1.0.0')
+
+    def write(self, path, content):
+        p = self.source / path
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(content)
+
+    def write_catalog(self):
+        self.write('skill-sync-catalog.json', json.dumps(self.catalog))
+
+    def release(self, version):
+        self.write('VERSION', version + '\n')
+        git(self.source, 'add', '.')
+        git(self.source, 'commit', '-m', 'Fixture release ' + version)
+        git(self.source, 'tag', '-a', version, '-m', version)
+
+    def run_cli(self, command, *args, code=0):
+        result = subprocess.run([sys.executable, str(CLI), command, '--repository', str(self.target),
+                                 '--upstream', str(self.source), *args], capture_output=True, text=True)
+        self.assertEqual(result.returncode, code, result.stderr + result.stdout)
+        return json.loads(result.stdout) if code in (0, 3, 4) else result.stderr
+
+    def adopt(self, *args, code=0):
+        return self.run_cli('adopt', '--upstream-url', 'https://github.com/example/fixture',
+                            '--skill', 'profile-manager', *args, code=code)
+
+    def lock(self):
+        return self.target / 'policy/skill-sync/fixture.json'
+
+    def test_preview_adopt_dependencies_and_repeat(self):
+        preview = self.adopt()
+        self.assertEqual(preview['packages'], ['profile-manager', 'support'])
+        self.assertFalse((self.target / 'skills').exists())
+        self.adopt('--apply')
+        self.assertTrue((self.target / 'skills/support/SKILL.md').is_file())
+        self.assertEqual((self.target / 'skills/support/LICENSE').read_text(), 'MIT fixture notice\n')
+        before = self.lock().read_bytes()
+        self.adopt('--apply')
+        self.assertEqual(before, self.lock().read_bytes())
+        self.run_cli('check')
+
+    def test_update_preserves_private_and_host_files_and_handles_deletion(self):
+        self.write('skills/profile-manager/old.txt', 'old')
+        self.release('1.0.1')
+        self.adopt('--apply')
+        for name in ('.env', 'profile-manager.json', 'docs/tasks/TASK-existing.md', 'AGENTS.md'):
+            p = self.target / name
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text('keep exact bytes\n')
+        (self.source / 'skills/profile-manager/old.txt').unlink()
+        self.write('skills/profile-manager/new.txt', 'new')
+        self.release('1.1.0')
+        self.run_cli('check', code=3)
+        self.run_cli('update')
+        self.assertTrue((self.target / 'skills/profile-manager/old.txt').exists())
+        self.run_cli('update', '--apply')
+        self.assertFalse((self.target / 'skills/profile-manager/old.txt').exists())
+        for name in ('.env', 'profile-manager.json', 'docs/tasks/TASK-existing.md', 'AGENTS.md'):
+            self.assertEqual((self.target / name).read_text(), 'keep exact bytes\n')
+        self.run_cli('check')
+
+    def test_unrelated_release_does_not_change_lock(self):
+        self.adopt('--apply')
+        before = self.lock().read_bytes()
+        self.write('unrelated.md', 'unrelated')
+        self.release('1.0.1')
+        result = self.run_cli('check')
+        self.assertEqual(result['status'], 'current')
+        self.run_cli('update', '--apply')
+        self.assertEqual(self.lock().read_bytes(), before)
+
+    def test_drift_refuses_all_writes_and_declared_adaptation_is_preserved(self):
+        self.adopt('--apply')
+        path = self.target / 'skills/support/SKILL.md'
+        path.write_text(path.read_text() + 'Local policy\n')
+        before = self.lock().read_bytes()
+        self.write('skills/profile-manager/new.txt', 'new')
+        self.release('1.1.0')
+        self.run_cli('check', code=4)
+        self.run_cli('update', '--apply', code=1)
+        self.assertEqual(self.lock().read_bytes(), before)
+        self.assertFalse((self.target / 'skills/profile-manager/new.txt').exists())
+        lock = json.loads(before)
+        lock['local_adaptations'] = [{'path': 'skills/support/SKILL.md', 'reason': 'Local policy'}]
+        self.lock().write_text(json.dumps(lock))
+        self.run_cli('update', '--apply')
+        self.assertTrue(path.read_text().endswith('Local policy\n'))
+
+    def test_collision_symlink_and_malformed_lock_fail_before_writes(self):
+        outside = self.base / 'outside'
+        outside.mkdir()
+        (self.target / 'skills').symlink_to(outside, target_is_directory=True)
+        self.adopt('--apply', code=1)
+        self.assertEqual(list(outside.iterdir()), [])
+        (self.target / 'skills').unlink()
+        p = self.target / 'skills/support'
+        p.mkdir(parents=True)
+        (p / 'local').write_text('mine')
+        self.adopt('--apply', code=1)
+        self.assertFalse(self.lock().exists())
+        shutil.rmtree(self.target / 'skills')
+        self.adopt('--apply')
+        self.lock().write_text('{"schema": "bad"}')
+        self.run_cli('update', '--apply', code=1)
+
+    def test_retag_downgrade_and_missing_dependency_fail(self):
+        self.adopt('--apply')
+        self.write('skills/profile-manager/next', 'changed')
+        self.release('1.1.0')
+        self.run_cli('update', '--apply')
+        self.run_cli('update', '--to', '1.0.0', '--apply', code=1)
+        git(self.source, 'tag', '-f', '1.1.0', '1.0.0^{}')
+        self.run_cli('check', code=1)
+
+    def test_source_rejects_undeclared_links_and_missing_dependencies(self):
+        self.catalog['packages']['profile-manager']['dependencies'] = ['absent']
+        self.write_catalog()
+        self.release('1.1.0')
+        self.adopt('--apply', code=1)
+        self.assertFalse(self.lock().exists())
+
+    def test_required_dependency_file_and_source_case_collisions_fail(self):
+        self.write('skills/profile-manager/SKILL.md',
+                   '---\nname: profile-manager\ndescription: "Fixture."\n---\n'
+                   '[Required validator](../support/scripts/missing.py)\n')
+        self.release('1.1.0')
+        self.adopt('--apply', code=1)
+        self.assertFalse(self.lock().exists())
+        self.write('skills/support/scripts/missing.py', '# supplied validator\n')
+        self.write('skills/support/Case.txt', 'one')
+        # Test a true source-tree case collision using a Git index entry, including on macOS.
+        git(self.source, 'add', '.')
+        blob = subprocess.check_output(['git', '-C', str(self.source), 'hash-object', '-w', '--stdin'], input=b'two').decode().strip()
+        git(self.source, 'update-index', '--add', '--cacheinfo', '100644,' + blob + ',skills/support/case.txt')
+        self.write('VERSION', '1.2.0\n')
+        git(self.source, 'add', 'VERSION')
+        git(self.source, 'commit', '-m', 'Case collision fixture')
+        git(self.source, 'tag', '1.2.0')
+        self.adopt('--apply', code=1)
+        self.assertFalse(self.lock().exists())
+
+    def test_destination_case_collision_fails_without_writes(self):
+        (self.target / 'Skills').mkdir()
+        self.adopt('--apply', code=1)
+        self.assertEqual(list((self.target / 'Skills').iterdir()), [])
+        self.assertFalse(self.lock().exists())
+
+    def test_readback_failure_rolls_back_files_and_lock(self):
+        import importlib.util
+        from unittest.mock import patch
+        sys.path.insert(0, str(CLI.parent))
+        self.addCleanup(sys.path.remove, str(CLI.parent))
+        spec = importlib.util.spec_from_file_location('sync_transaction_test', CLI)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        path = 'skills/sample/file.txt'
+        target = self.target / path
+        target.parent.mkdir(parents=True)
+        target.write_bytes(b'old')
+        lock = self.target / 'policy/skill-sync/fixture.json'
+        lock.parent.mkdir(parents=True)
+        lock.write_bytes(b'old lock')
+        original = module.safe_path
+        calls = 0
+        def fail_readback(root, selected):
+            nonlocal calls
+            calls += 1
+            if calls == 4:
+                raise OSError('simulated read-back failure')
+            return original(root, selected)
+        with patch.object(module, 'safe_path', side_effect=fail_readback):
+            with self.assertRaises(OSError):
+                module.apply_files(self.target, lock, {path: (b'old', 0o644)},
+                                   {path: (b'new', 0o644)}, b'new lock')
+        self.assertEqual(target.read_bytes(), b'old')
+        self.assertEqual(lock.read_bytes(), b'old lock')
+
+    def test_exports_are_reproducible_and_include_license(self):
+        for name in ('export-a', 'export-b'):
+            result = subprocess.run([sys.executable, str(CLI), 'export', '--source', str(self.source),
+                                     '--output', str(self.base / name)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        first = self.base / 'export-a/fixture-1.0.0.tar.gz'
+        second = self.base / 'export-b/fixture-1.0.0.tar.gz'
+        self.assertEqual(first.read_bytes(), second.read_bytes())
+        import tarfile
+        with tarfile.open(first) as archive:
+            self.assertIn('LICENSE', archive.getnames())
+            self.assertIn('manifest.json', archive.getnames())
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,13 @@
+{
+  "schema": "skill-sync-catalog/v1",
+  "id": "skill-sync",
+  "roots": [
+    "skill-sync"
+  ],
+  "packages": {
+    "skill-sync": {
+      "dependencies": [],
+      "host_files": []
+    }
+  }
+}
