@@ -52,6 +52,22 @@ PR, and wait for `Tests`, `Skill Quality Gate`, `Secret scan`, and `Institutiona
 Immediately reread protection, mergeability, review threads, checks, and head SHA.
 Use `gh pr merge --squash --match-head-commit <reviewed-head>` without bypass flags.
 
+## Local versus CI disclosure
+
+Run `bash scripts/check-disclosure.sh` locally before every push. It always performs the
+secret scan and the available institutional-policy scan. An existing approved private
+fingerprint environment value or external file adds local private coverage; preserve it.
+When neither is present, the script reports public-policy-only coverage and continues.
+That message is not a missing release prerequisite. Do not ask for a fingerprint JSON path,
+export an Actions secret, or create/install a local fingerprint file solely to release.
+
+Mandatory private institutional coverage runs in GitHub Actions using the repository's
+`DISCLOSURE_PRIVATE_FINGERPRINTS` Actions secret. Require successful Institutional data and
+Secret scan checks on the exact reviewed PR head and exact pushed release tag/SHA. A local
+public-only pass does not prove private coverage; CI provides that evidence. If the CI secret
+is absent, repair the CI configuration through its authorized setup workflow; never lower
+the gate, replace real fingerprints with placeholders, or copy the value into the checkout.
+
 ## Tag verification and publication
 
 Fetch and fast-forward main to the merge revision; require `HEAD == origin/main` and a

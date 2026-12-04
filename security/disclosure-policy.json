@@ -46,6 +46,7 @@
   ],
   "public_email_addresses": [
     "noreply@github.com",
+    "support@github.com",
     "noreply@anthropic.com"
   ],
   "approved_binary_sha256": {}
