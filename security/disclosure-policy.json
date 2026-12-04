@@ -39,12 +39,15 @@
     "https://example-org.grafana.net/a/grafana-irm-app/alert-groups/C01AGEEXAMPLE01",
     "https://example-org.atlassian.net/wiki/spaces/OPS/pages/123456789/Investigations",
     "https://code.claude.com/docs/en/statusline#context-window-fields",
-    "https://code.claude.com/docs/en/agent-sdk/cost-tracking"
+    "https://code.claude.com/docs/en/agent-sdk/cost-tracking",
+    "https://pypi.org/simple"
   ],
   "public_email_domains": [
     "users.noreply.github.com"
   ],
   "public_email_addresses": [
+    "git@github.com",
+    "git@ssh.github.com",
     "noreply@github.com",
     "support@github.com",
     "noreply@anthropic.com"

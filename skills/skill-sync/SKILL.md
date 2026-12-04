@@ -7,8 +7,8 @@ description: "Publish reproducible skill packages and adopt, check or update ver
 
 ## Overview
 
-Own distribution, not the workflows a distributed skill performs. Run the standard-library
-Python 3.10+ [CLI](scripts/skill_sync.py) from this complete skill folder. Git is required.
+Run the Python 3.10+ [CLI](scripts/skill_sync.py) from this complete skill folder. Use Git
+for transport and GitHub CLI for GitHub release verification.
 Read the [distribution contract](references/distribution.md) before adoption or updates.
 The CLI never executes upstream scripts or changes Git branches, commits, remotes or settings.
 
@@ -20,13 +20,10 @@ The CLI never executes upstream scripts or changes Git branches, commits, remote
 
 ## Adopt and invoke
 
-For “Adopt skill-sync from https://github.com/orenlion1/skill-sync into this repository”,
-read this upstream skill first. With no local copy, obtain a separate checkout through the
-user's existing GitHub access and select a reviewed stable release. Run that checkout's
-bundled helper to adopt `skill-sync` from its own released catalog into the receiving root.
-Do not overwrite an existing checkout, switch the receiver's branch or substitute main for
-an unavailable release. The [distribution contract](references/distribution.md#bootstrap-and-selection)
-owns the bootstrap and pin mechanics.
+To adopt Skill Sync itself, obtain a separate checkout at a reviewed, published stable release
+from https://github.com/orenlion1/skill-sync. Run that checkout's helper against the receiving
+root. Preserve existing checkouts and the receiver's branch. The
+[distribution contract](references/distribution.md#bootstrap-and-selection) owns the bootstrap and pins.
 
 After authorized adoption, route skill distribution requests to the carried
 `skills/skill-sync/SKILL.md` in the receiving host's agent instructions. Preserve its policy,
@@ -44,15 +41,14 @@ updates a selected set.
 ```sh
 python3 skills/skill-sync/scripts/skill_sync.py validate --source .
 python3 skills/skill-sync/scripts/skill_sync.py export --source . --output outputs/package
-python3 skills/skill-sync/scripts/skill_sync.py adopt --repository /target --upstream /source --upstream-url https://github.com/example/skills --skill example-skill
-python3 skills/skill-sync/scripts/skill_sync.py check --repository /target --upstream /source
-python3 skills/skill-sync/scripts/skill_sync.py update --repository /target --upstream /source
+python3 skills/skill-sync/scripts/skill_sync.py adopt --repository /target --upstream https://github.com/example/skills --skill example-skill
+python3 skills/skill-sync/scripts/skill_sync.py check --repository /target --upstream https://github.com/example/skills
+python3 skills/skill-sync/scripts/skill_sync.py update --repository /target --upstream https://github.com/example/skills
 ```
 
-Adopt and update preview by default; add `--apply` only within caller authorization after
-reviewing selection, requirements, changes and drift. `--to 1.2.3` selects a stable release.
-Use the canonical source URL directly when local transport is unnecessary. Run bootstrap
-commands from an explicitly selected released checkout, not an unreviewed branch.
+Adopt and update preview by default. After reviewing selection, requirements, changes and
+drift, apply within caller authorization using `--apply --to VERSION --expect-commit SHA`
+with the exact target and commit from the preview. Local mirrors also need `--upstream-url`.
 
 Copying a skill does not activate source-repository workflows. The receiving host supplies
 its own templates, continuations, timing, report policy and release contract. Missing host

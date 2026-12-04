@@ -32,9 +32,19 @@ class TransferTests(unittest.TestCase):
         self.assertNotIn('secrets.GITHUB_TOKEN', workflow)
         self.assertNotIn('contents: write', workflow)
 
-    def test_workflow_dependency_pins_match_test_requirements(self):
-        declared = ' '.join((ROOT / 'scripts/requirements-transfer.txt').read_text().splitlines())
-        self.assertEqual(transfer.REQUIREMENTS, declared)
+    def test_generated_workflow_installs_exact_hash_pinned_requirements(self):
+        workflow = transfer.workflow(self.key())
+        _, rendered = workflow.split("-r /dev/stdin <<'TRANSFER_REQUIREMENTS'\n", 1)
+        embedded, _ = rendered.split('          TRANSFER_REQUIREMENTS\n', 1)
+        requirements = (ROOT / 'scripts/requirements-transfer.txt').read_text()
+        lines = embedded.splitlines(keepends=True)
+        self.assertEqual(''.join(line.removeprefix('          ') for line in lines),
+                         requirements)
+        self.assertTrue(all(line.rstrip('\n') == line.rstrip() for line in lines))
+        self.assertIn('--index-url https://pypi.org/simple', requirements.splitlines())
+        self.assertIn('--only-binary :all:', requirements.splitlines())
+        self.assertIn('--require-hashes', requirements.splitlines())
+        self.assertIn('--ignore-installed', workflow)
 
     def test_invalid_keys_fail_without_workflow(self):
         for key in ({'key_id':'1','key':'bad'}, {'key_id':'bad\nkey','key':self.key()['key']}):

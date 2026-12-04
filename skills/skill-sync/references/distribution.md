@@ -25,10 +25,12 @@ Activate integration requirements explicitly in the host, preserving all applica
 
 ## Bootstrap and selection
 
-Clone the tool repository through the user's existing Git access, select a reviewed stable
-tag, and run `skills/skill-sync/scripts/skill_sync.py` from that checkout. No installer,
-package registry, service credentials or billing integration is required. Alternatively,
-adopt `skill-sync` itself from its released catalog to carry the complete tool folder.
+Clone the tool repository through the user's existing Git access. Confirm the published stable
+GitHub Release, peeled commit and successful tag-triggered Verify Release run before running
+`skills/skill-sync/scripts/skill_sync.py` from that checkout. The helper can then carry Skill Sync
+itself from its released catalog. GitHub verification uses GitHub CLI with the user's authorized
+account. Read access to source contents is required, along with Actions read access for Skill Sync
+release verification.
 
 `adopt --skill NAME` is repeatable to select multiple roots. Preview includes their complete
 declared dependency closure. A source catalog gets one lock at
@@ -36,11 +38,23 @@ declared dependency closure. A source catalog gets one lock at
 must not claim an existing skill folder. Update keeps all selected roots on one compatible
 release. Selection removal and uninstall are intentionally not implemented.
 
-The canonical `--upstream-url` records identity when `--upstream` is a local clone or SSH
-transport. Thereafter use the same source or a transport mirror of the same immutable
-releases. Each operation verifies the old tag's peeled commit and reconstructs its file
-hashes; a changed/deleted tag or modified lock fails closed. Tags use stable unprefixed SemVer.
-A plain main-branch merge is not an adoptable release. Downgrades are refused.
+Use the publisher's HTTPS URL or GitHub SSH address for `--upstream`. To fetch from a local
+Git mirror, pass its directory with `--upstream` and the publisher's canonical HTTPS URL with
+`--upstream-url` on every operation. The recorded publisher must agree with the existing lock.
+
+For GitHub publishers, `check`, `adopt` and `update` select the highest stable unprefixed SemVer
+with a published, non-draft, non-prerelease GitHub Release by default. GitHub's repository and
+Git tag APIs establish publisher identity and the peeled commit. The Git transport must return
+the same commit. The official Skill Sync publisher also requires a successful Verify Release
+push run for that exact tag and commit. An unavailable check blocks the operation.
+
+For a non-GitHub publisher, obtain a version and full commit SHA through a trusted channel
+independently of the transport, then supply `--to VERSION --expect-commit SHA` even for preview.
+An offline selection has no authoritative `latest` value. GitHub publishers always require live
+release verification, including when the content is available in a local mirror.
+
+Each operation also verifies the old tag's peeled commit and reconstructs its file hashes.
+A changed or deleted pinned tag, modified lock, or downgrade stops the operation.
 
 ## Drift and adaptations
 
@@ -58,6 +72,8 @@ Prefer host configuration outside carried directories to adaptations.
 
 ## Applying and delivery
 
+Preview reports the canonical publisher, target and commit. Pass `--to` and `--expect-commit`
+from the reviewed preview with `--apply`; a different version or commit requires a fresh review.
 Preview is read-only apart from temporary Git fetches outside the receiver. Apply stages
 all content, validates paths and original bytes again, updates selected files and the lock,
 then reads them back. Normal write/read-back errors roll back prior file bytes and modes.

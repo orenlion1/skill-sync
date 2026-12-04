@@ -20,11 +20,19 @@ class DisclosureInventoryTests(unittest.TestCase):
     def test_workflow_keeps_candidate_code_out_of_the_secret_job(self):
         public = (ROOT / '.github/workflows/security.yml').read_text()
         protected = (ROOT / '.github/workflows/private-disclosure.yml').read_text()
+        _, jobs = protected.split('  candidate:', 1)
+        public_job, private_job = jobs.split('  institutional:', 1)
         self.assertNotIn('secrets.' + SECRET, public)
-        self.assertIn("github.ref == 'refs/heads/main'", protected)
-        self.assertIn('environment: disclosure', protected)
-        self.assertIn('ref: ${{ github.sha }}', protected)
-        self.assertIn('secrets.' + SECRET, protected)
+        self.assertNotIn('environment:', public_job)
+        self.assertNotIn('secrets.', public_job)
+        self.assertIn("toJSON(github.event.repository.private) != 'true'", public_job)
+        self.assertIn("toJSON(github.event.repository.private) == 'true'", private_job)
+        for job in (public_job, private_job):
+            self.assertIn("github.ref == 'refs/heads/main'", job)
+            self.assertIn('ref: ${{ github.sha }}', job)
+            self.assertIn('disclosure_inventory.py report', job)
+        self.assertIn('environment: disclosure', private_job)
+        self.assertIn('secrets.' + SECRET, private_job)
 
     def test_candidate_requires_the_expected_event_and_repository(self):
         row = {'path': '.github/workflows/security.yml', 'event': 'pull_request',
@@ -39,28 +47,81 @@ class DisclosureInventoryTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     inventory.candidate()
 
+    def test_preflight_requires_live_visibility_to_match_the_selected_policy(self):
+        for selected in (True, False):
+            for live in (True, False, None, 'true', 1):
+                response = {'full_name': inventory.REPOSITORY, 'private': live}
+                with (self.subTest(selected=selected, live=live),
+                      patch.object(inventory, 'run', return_value=json.dumps(response).encode())):
+                    if live is selected:
+                        inventory.require_repository_visibility(selected)
+                    else:
+                        with self.assertRaises(ValueError):
+                            inventory.require_repository_visibility(selected)
+
+    def test_candidate_scan_uses_only_public_policy_without_explicit_private_visibility(self):
+        fingerprint = 'syntheticinstitution'
+        with tempfile.TemporaryDirectory() as directory:
+            work = initialize_inventory(directory, message=fingerprint)
+            payload = work / 'event.json'
+            environment = dict(os.environ, RUNNER_TEMP=directory, GITHUB_EVENT_PATH=str(payload),
+                               GITHUB_EVENT_NAME='workflow_run')
+            environment[SECRET] = private_fingerprints(fingerprint)
+            command = [sys.executable, str(ROOT / 'scripts/disclosure_inventory.py'), 'scan-public']
+            for metadata in ({}, {'private': False}):
+                with self.subTest(metadata=metadata):
+                    payload.write_text(json.dumps({'repository': metadata, 'workflow_run': {'head_branch': 'test'}}))
+                    result = subprocess.run(command, env=environment, capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertNotIn('institution-fingerprint', result.stdout + result.stderr)
+
+    def test_public_candidate_scan_enforces_the_public_policy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = initialize_inventory(directory)
+            payload = work / 'event.json'
+            payload.write_text(json.dumps({'repository': {'private': False},
+                                           'workflow_run': {'head_branch': 'FIXTURE' + '-123'}}))
+            environment = dict(os.environ, RUNNER_TEMP=directory, GITHUB_EVENT_PATH=str(payload),
+                               GITHUB_EVENT_NAME='workflow_run')
+            command = [sys.executable, str(ROOT / 'scripts/disclosure_inventory.py'), 'scan-public']
+            result = subprocess.run(command, env=environment, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn('Candidate ref metadata blocked', result.stdout)
+
     def test_hosted_scan_requires_private_fingerprints_and_redacts_matches(self):
         with tempfile.TemporaryDirectory() as directory:
-            work = Path(directory) / 'disclosure-inventory'
-            work.mkdir()
+            work = initialize_inventory(directory)
             hosted = work / 'hosted'
             hosted.mkdir()
             (hosted / 'fixture').write_text('SYNTHETIC' + '-Institution occurred')
-            repo = work / 'history.git'
-            subprocess.run(['git', 'init', '--quiet', '--bare', str(repo)], check=True)
-            subprocess.run(['git', '-C', str(repo), '-c', 'user.name=Fixture',
-                            '-c', 'user.email=test@example.com', 'commit', '--allow-empty',
-                            '-qm', 'Public fixture'], env=dict(os.environ, GIT_INDEX_FILE=str(work/'index'),
-                            GIT_WORK_TREE=str(work)), check=True)
-            command = [sys.executable, str(ROOT / 'scripts/disclosure_inventory.py'), 'scan']
-            environment = dict(os.environ, RUNNER_TEMP=directory)
+            payload = work / 'event.json'
+            payload.write_text(json.dumps({'repository': {'private': True}}))
+            command = [sys.executable, str(ROOT / 'scripts/disclosure_inventory.py'), 'scan-private']
+            environment = dict(os.environ, RUNNER_TEMP=directory, GITHUB_EVENT_PATH=str(payload),
+                               GITHUB_EVENT_NAME='workflow_dispatch')
             environment.pop(SECRET, None)
             result = subprocess.run(command, env=environment, capture_output=True, text=True)
             self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
-            fingerprint = 'syntheticinstitution'
-            environment[SECRET] = json.dumps([{'length': len(fingerprint),
-                                               'sha256': hashlib.sha256(fingerprint.encode()).hexdigest()}])
+            environment[SECRET] = private_fingerprints('syntheticinstitution')
             result = subprocess.run(command, env=environment, capture_output=True, text=True)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-            self.assertIn('match in 1 hosted inputs', result.stdout)
+            self.assertIn('Private disclosure scan blocked publication', result.stdout)
             self.assertNotIn('SYNTHETIC', result.stdout + result.stderr)
+            self.assertNotIn('institution-fingerprint', result.stdout + result.stderr)
+
+
+def initialize_inventory(directory, message='Public fixture'):
+    work = Path(directory) / 'disclosure-inventory'
+    work.mkdir()
+    repo = work / 'history.git'
+    subprocess.run(['git', 'init', '--quiet', '--bare', str(repo)], check=True)
+    subprocess.run(['git', '-C', str(repo), '-c', 'user.name=Fixture',
+                    '-c', 'user.email=test@example.com', 'commit', '--allow-empty', '-qm', message],
+                   env=dict(os.environ, GIT_INDEX_FILE=str(work / 'index'), GIT_WORK_TREE=str(work)),
+                   check=True)
+    return work
+
+
+def private_fingerprints(fingerprint):
+    return json.dumps([{'length': len(fingerprint),
+                        'sha256': hashlib.sha256(fingerprint.encode()).hexdigest()}])

@@ -21,6 +21,17 @@ URL = re.compile(r'https?://[^\s<>"\x27`]+', re.I)
 ACCOUNT = re.compile(r'(?<![\w])\d{12}(?![\w])')
 TICKET = re.compile(r'\b[A-Z][A-Z0-9]{1,9}-[1-9]\d+\b')
 PUBLIC_STANDARDS = {'SHA-256', 'SHA-512', 'UTF-16', 'UTF-32', 'ISO-8601'}
+SHORT_SEPARATOR = r'[. _\t-]+'
+SHORT_ALIAS = re.compile(
+    rf'(?=([a-z0-9]{{3}}))|(?<![a-z0-9])(?=('
+    rf'[a-z0-9]{{2}}{SHORT_SEPARATOR}[a-z0-9]|[a-z0-9]{SHORT_SEPARATOR}[a-z0-9]{{2}}|'
+    rf'[a-z0-9]{SHORT_SEPARATOR}[a-z0-9]{SHORT_SEPARATOR}[a-z0-9]'
+    r')(?![a-z0-9]))'
+)
+PGP_COMMIT_SIGNATURE = re.compile(
+    r'^gpgsig(?:-sha256)? -----BEGIN PGP SIGNATURE-----\n'
+    r' \n(?: [A-Za-z0-9+/=]+\n)+ -----END PGP SIGNATURE-----$', re.MULTILINE
+)
 # Real institution fingerprints stay out of the public policy: a short, unsalted digest of a
 # guessable name confirms that guess. CI reads them from a secret; local runs from a file.
 PRIVATE_FINGERPRINTS = 'DISCLOSURE_PRIVATE_FINGERPRINTS'
@@ -38,11 +49,11 @@ def reserved(host):
         for suffix in ('example', 'invalid', 'test', 'example.com', 'example.net', 'example.org'))
 
 
-def load_policy(path, require_private=False):
+def load_policy(path, require_private=False, *, include_private=True):
     policy = json.loads(path.read_text())
     if policy.get('version') != 1 or not policy.get('blocked_fingerprints'):
         raise ValueError('invalid policy')
-    private = os.environ.get(PRIVATE_FINGERPRINTS, '').strip()
+    private = os.environ.get(PRIVATE_FINGERPRINTS, '').strip() if include_private else ''
     if private:
         extra = json.loads(private)
         if not isinstance(extra, list) or not extra or not all(isinstance(e, dict) for e in extra):
@@ -81,12 +92,25 @@ def load_policy(path, require_private=False):
     return policy
 
 
-def identifier_rules(text, policy):
+def without_commit_signature(text):
+    header, separator, message = text.partition('\n\n')
+    return PGP_COMMIT_SIGNATURE.sub('', header) + separator + message if separator else text
+
+
+def identifier_rules(text, policy, *, short_text=None):
     rules = set()
     canonical = normalize(text)
+    short_digests = {e['sha256'] for e in policy['blocked_fingerprints'] if e['length'] == 3}
+    if short_digests:
+        # For three-character aliases, join only complete short fragments. Joining arbitrary
+        # word tails, source tokens and lines creates aliases that weren't present in the text.
+        folded = unicodedata.normalize('NFKC', text if short_text is None else short_text).casefold()
+        if any(hashlib.sha256((match.group(1) or normalize(match.group(2))).encode()).hexdigest()
+               in short_digests for match in SHORT_ALIAS.finditer(folded)):
+            rules.add('institution-fingerprint')
     for entry in policy['blocked_fingerprints']:
         width = entry['length']
-        if any(hashlib.sha256(canonical[i:i + width].encode()).hexdigest() == entry['sha256']
+        if width > 3 and any(hashlib.sha256(canonical[i:i + width].encode()).hexdigest() == entry['sha256']
                for i in range(len(canonical) - width + 1)):
             rules.add('institution-fingerprint')
     if any(not reserved(m.group(1).lower()) and m.group(1).lower()
@@ -100,8 +124,8 @@ def identifier_rules(text, policy):
     return rules
 
 
-def content_rules(text, policy):
-    rules = identifier_rules(text, policy)
+def content_rules(text, policy, *, short_text=None):
+    rules = identifier_rules(text, policy, short_text=short_text)
     for match in URL.finditer(text):
         try:
             # Documentation sometimes quotes an escaped URL regex rather than a literal URL.
@@ -150,7 +174,7 @@ class Scanner:
         # Paths and refs can themselves contain sensitive values or workflow commands.
         self.failures.add((rule, hashlib.sha256(identity.encode()).hexdigest()[:16]))
 
-    def content(self, oid, path=None):
+    def content(self, oid, path=None, *, commit=False):
         if oid in self.seen_content:
             return
         size = int(self.git('cat-file', '-s', oid))
@@ -169,7 +193,10 @@ class Scanner:
             # Binary approvals are bound to both path and bytes; never cache an approval.
             return
         self.seen_content.add(oid)
-        for rule in content_rules(text, self.policy):
+        # Short aliases have no lexical meaning in opaque OpenPGP signature bytes. Preserve
+        # all other checks on the full commit, including the signature and its headers.
+        short_text = without_commit_signature(text) if commit else None
+        for rule in content_rules(text, self.policy, short_text=short_text):
             self.report(rule, oid)
 
     def entry(self, mode, oid, raw_path):
@@ -205,7 +232,7 @@ class Scanner:
         if not staged:
             commits = self.git('rev-list', '--all', 'HEAD').decode().splitlines()
             for commit in commits:
-                self.content(commit)
+                self.content(commit, commit=True)
                 for entry in self.git('ls-tree', '-rz', commit).split(b'\0'):
                     if entry:
                         header, path = entry.split(b'\t', 1)

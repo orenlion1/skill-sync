@@ -45,7 +45,9 @@ SHA-pinned actions, and a checksum-pinned Gitleaks release. Checkout credentials
   that exact commit. The scanner checks reachable commit trees and metadata. Private paths,
   symlinks, submodules, oversize objects, and unreviewed binary content fail closed.
   A binary approval binds the exact path and SHA-256 digest. Findings omit matched
-  content and paths.
+  content and paths. A public repository's candidate job uses only the public policy
+  and has no disclosure environment or private fingerprint input. Both jobs verify
+  live visibility before scanning. The private job also requires a private event.
 
 Require **Secret scan**, **Trusted institutional data**, **Tests**, and
 **Skill Quality Gate** on main and before stable tag creation. Keep the tag-creator
@@ -60,23 +62,29 @@ runs on its exact tag and SHA.
 URL hosts, public email domains, and institution fingerprints. Reserved example domains are
 allowed; add a real public host only after review. Corporate domains are not approved merely
 because their website is public. Keep integration endpoints generic and examples synthetic.
-The exact GitHub merge-bot email is approved for generated commit metadata; this does
-not approve other addresses at its domain.
+The GitHub merge-bot email and the
+[documented GitHub SSH service identities](https://docs.github.com/en/authentication/troubleshooting-ssh/using-ssh-over-the-https-port)
+are approved as exact values.
 
-Institution fingerprints use SHA-256 of NFKC-normalized, case-folded ASCII letters/digits,
-plus the normalized length. The scanner hashes sliding windows, detecting names embedded in
-domains, longer identifiers, or punctuation-separated text. Fingerprints avoid committing the
-literal names; they do not hide easily guessed names from dictionary attacks, so real
-fingerprints are never committed. The public policy holds only a placeholder. The scanner adds
-a JSON list of `{"length", "sha256"}` entries from the `DISCLOSURE_PRIVATE_FINGERPRINTS`
-secret in the `disclosure` GitHub environment. Restrict deployments to the `main` branch
-with admin bypass disabled. Do not store this secret at repository scope. The protected
-workflow can scan fork or Dependabot commits without giving those workflows the secret.
-Branch writers should be trusted to publish GitHub Actions commit statuses.
+Institution fingerprints use SHA-256 of NFKC-normalized, case-folded ASCII letters and
+digits, plus the normalized length. The scanner detects names in domains, longer
+identifiers, and punctuation-separated text. Three-character aliases match contiguous
+text or complete fragments separated by dots, hyphens, underscores, or inline
+whitespace. The short-alias check excludes armored OpenPGP commit signature payloads.
+The credential scan still covers the raw Git objects.
+
+Keep real fingerprints out of Git. A guessable identifier can be inferred from its
+digest or from an observable scan verdict. While the repository is private, the
+protected scanner reads `{"length", "sha256"}` entries from the
+`DISCLOSURE_PRIVATE_FINGERPRINTS` secret in the `disclosure` environment, restricted
+to `main` with admin bypass disabled. Keep branch write access limited to maintainers
+trusted to publish GitHub Actions commit statuses.
 
 Use `python3 scripts/configure-disclosure-secret.py --local` with an approved input to
 rotate the environment value. A GitHub-side transfer requires the source workflow to be
-reviewed against the environment recipient key before dispatch.
+reviewed against the environment recipient key and checked-in wheel hashes before
+dispatch. Update previously prepared source workflows through protected review before
+the next transfer.
 The local `scripts/check-disclosure.sh` reads fingerprints from
 `~/.config/disclosure/private-fingerprints.json` (or
 `DISCLOSURE_PRIVATE_FINGERPRINTS_FILE`) and warns when it is absent. Do not submit the original values to a
@@ -89,13 +97,20 @@ tests; test fixtures assemble prohibited examples only in disposable repositorie
 
 ## Coverage and response
 
-Before changing visibility, dispatch **Protected Disclosure** on main. The manual run
-scans the advertised Git refs and retained repository metadata, PRs, issues, release notes,
-and Actions logs using the private fingerprints. Review the public scanner results as well.
+Before changing visibility, dispatch **Protected Disclosure** on main while the repository is
+private. Require a passing private preflight with the approved local policy as well. Review
+any differences before proceeding. The manual workflow scans advertised Git refs and checks
+retained repository metadata, PRs, issues, release notes, and Actions logs for private
+fingerprints. Scan those hosted inputs for credentials separately. Retained logs will become
+public, including private policy verdicts from older runs. Review that history and remove
+sensitive hosted copies before cutover. Retire the destination fingerprint secret after the
+private checks and before changing visibility. Keep future private fingerprint checks and
+results in a separate maintainer-only system with no candidate-dependent public output.
+
 Wikis, deleted server-retained objects, other clones, and ignored local evidence are
-outside this run. Discussions and retained assets require separate review. Unknown institutional names, semantic disclosures, novel secret
-formats, and encoded/steganographic content still require human review. Reviewed binary
-approvals are not OCR or content analysis.
+outside the manual scan. Discussions and retained assets require separate review.
+Unknown names, semantic disclosures, novel secret formats, and encoded content require
+human review. Reviewed binary approvals authorize specific bytes and paths.
 
 If a credential reaches a remote, revoke or rotate it before history cleanup. Remove
 institutional data from every affected ref and address hosted copies separately. Avoid
