@@ -13,10 +13,12 @@ to [Skill Sync](skills/skill-sync/SKILL.md); ownership audits belong to the carr
 ## Quick start
 
 Open the receiving repository in Codex, Claude Code, or another agent that reads its agent
-instructions. Paste the requests below into the agent in sequence. The
+instructions. **Steps 1–2 install and register Skill Sync in that repository.** Complete
+them once; then use the installed skill to import compatible skills in step 3 and maintain
+them in steps 4–5. Copy each request into the agent. The
 [Skill Sync skill](skills/skill-sync/SKILL.md) owns the underlying commands.
 
-### 1. Adopt Skill Sync
+### 1. Install Skill Sync
 
 ```text
 Adopt skill-sync from https://github.com/orenlion1/skill-sync into this repository. If we already carry it, check its release pin and update it only if behind. Preserve declared local adaptations and host configuration. Do not commit the changes.
@@ -25,22 +27,27 @@ Adopt skill-sync from https://github.com/orenlion1/skill-sync into this reposito
 The agent obtains a reviewed stable release and carries the complete `skills/skill-sync/`
 folder with its pin. Existing GitHub access is required for this private source repository.
 
-### 2. Verify agent routing
+### 2. Register Skill Sync with the agent
 
 ```text
 Route skill-sync requests to skills/skill-sync/SKILL.md in this repository's agent instructions. Preserve existing policy and keep synchronized instruction files consistent. Verify the carried folder, release pin, and route.
 ```
 
-Later requests can invoke the owning skill without requiring you to remember helper commands.
+Skill Sync is now installed and discoverable through the repository's agent instructions.
 
-### 3. Adopt Profile Manager
+### 3. Use Skill Sync to import a compatible skill
+
+With Skill Sync installed, ask it to import a skill published in a Skill Sync-compatible
+release catalog. **Profile Manager is the example below**; replace its name and source URL
+to import another compatible skill.
 
 ```text
 Use skill-sync to adopt profile-manager from https://github.com/orenlion1/investigation-skills into this repository. Show the package and host-input preview before applying it. Use this repository's own Resources template; do not import investigation-specific templates, policies, workflows, diagrams, or generated artifacts. Do not commit the changes.
 ```
 
-Profile Manager is the first example. Name other catalog skills in the same request to adopt
-them. Missing host inputs block only operations that need them; adoption never invents them.
+The agent uses the installed Skill Sync to import and pin Profile Manager. Name multiple
+compatible catalog skills in the request to import them together. The receiving repository
+supplies their host inputs; missing inputs block only operations that need them.
 
 ### 4. Check for updates
 
