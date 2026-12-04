@@ -18,6 +18,27 @@ The CLI never executes upstream scripts or changes Git branches, commits, remote
 - Adopting explicitly selected skills into a receiving repository.
 - Checking or updating the receiving repo's pinned carried copies.
 
+## Adopt and invoke
+
+For “Adopt skill-sync from https://github.com/orenlion1/skill-sync into this repository”,
+read this upstream skill first. With no local copy, obtain a separate checkout through the
+user's existing GitHub access and select a reviewed stable release. Run that checkout's
+bundled helper to adopt `skill-sync` from its own released catalog into the receiving root.
+Do not overwrite an existing checkout, switch the receiver's branch or substitute main for
+an unavailable release. The [distribution contract](references/distribution.md#bootstrap-and-selection)
+owns the bootstrap and pin mechanics.
+
+After authorized adoption, route skill distribution requests to the carried
+`skills/skill-sync/SKILL.md` in the receiving host's agent instructions. Preserve its policy,
+root-file synchronization and review requirements. This makes later agent requests invoke
+the owner rather than requiring users to remember helper commands. Report the adopted release,
+complete folder/pin, route and verification results; adoption grants no source workflow authority.
+
+For package requests, load this skill and translate the user's intent to the commands below.
+An update keeps the source catalog's already-selected compatible set together; disclose any
+additional selected packages it updates. Never imply a single-package update when the helper
+updates a selected set.
+
 ## Commands
 
 ```sh

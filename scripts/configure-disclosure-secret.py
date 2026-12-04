@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""Configure skill-sync's required GitHub Actions disclosure secret safely.
+"""Transfer the approved disclosure secret from investigation-skills to skill-sync.
 
-Run in the IDE terminal:
-    python3 scripts/configure-disclosure-secret.py
-Or select an existing approved owner-only JSON file outside the checkout:
-    python3 scripts/configure-disclosure-secret.py --file /absolute/private/fingerprints.json
+Option 3, without a new token or a local plaintext copy:
+    python3 scripts/configure-disclosure-secret.py --prepare-transfer /path/to/investigation-skills
+    # Review and merge the prepared source workflow through its protected PR.
+    python3 scripts/configure-disclosure-secret.py --transfer
 
-Input is a nonempty JSON array of {"length": integer, "sha256": lowercase digest}.
-Use the existing approved fingerprints. GitHub cannot return another repo's secret value.
-Never paste the value into this script, a source file, a command argument or chat.
-The default checks ~/.config/disclosure/private-fingerprints.json, then the existing
-DISCLOSURE_PRIVATE_FINGERPRINTS environment variable, then prompts without echo.
-No input value is logged or written to disk. --validate-only makes no GitHub request.
+With no flags, --transfer is the default. The source workflow seals the fingerprint to
+skill-sync's reviewed GitHub public key. This client receives only ciphertext and submits
+it using the existing local gh login. No token is uploaded to Actions. The source main
+workflow and destination key must match exactly before dispatch or destination writes.
+
+For a local approved value instead, use --local or --file /absolute/private/fingerprints.json.
+Local input is never printed or saved; --validate-only makes no GitHub request.
 """
 import argparse
 import getpass
@@ -55,10 +56,28 @@ def read_private(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--transfer', action='store_true')
+    modes.add_argument('--prepare-transfer', type=Path, metavar='SOURCE_CHECKOUT')
+    modes.add_argument('--local', action='store_true')
+    parser.add_argument('--resume-request')
+    parser.add_argument('--source-commit')
     parser.add_argument('--file', type=Path)
     parser.add_argument('--validate-only', action='store_true')
     args = parser.parse_args()
     try:
+        from disclosure_transfer import prepare, transfer
+        local = args.local or args.file is not None or args.validate_only
+        if (args.transfer or args.prepare_transfer) and local:
+            raise ValueError('Transfer modes cannot be combined with local fingerprint inputs.')
+        if args.prepare_transfer:
+            prepare(args.prepare_transfer)
+            return 0
+        if not local:
+            transfer(args.resume_request, args.source_commit)
+            return 0
+        if args.resume_request or args.source_commit:
+            raise ValueError('Resume arguments are only for GitHub-side transfer.')
         default = Path.home() / '.config/disclosure/private-fingerprints.json'
         if args.file:
             raw = read_private(args.file)

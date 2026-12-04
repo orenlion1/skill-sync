@@ -14,7 +14,9 @@ this repository exposes the adapted workflow as `skills/release-it`.
 
 Like the source package, this package has no npm runtime or development dependencies.
 Release validation uses Python 3.10+ Node.js 22+, Git, Bash, and GitHub CLI
-with repository/workflow access. The core tool uses only Python standard-library modules.
+with repository/workflow access. The core tool uses only Python standard-library modules. Disclosure-transfer crypto tests
+use the pinned PyNaCl/CFFI requirements in `scripts/requirements-transfer.txt`; install those
+in an isolated test environment before running all checks.
 CI uses Python 3.14 and immutable Action pins. No npm installation or npm publication
 is required. Investigation integrations remain conditional on the resources used;
 they are documented in their individual skills and are not release dependencies.

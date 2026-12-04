@@ -9,3 +9,7 @@
 /tests/test_institutional_scan.py @orenlion1
 /scripts/configure-disclosure-secret.py @orenlion1
 /tests/test_disclosure_setup.py @orenlion1
+/scripts/disclosure_transfer.py @orenlion1
+/scripts/seal_disclosure.py @orenlion1
+/scripts/requirements-transfer.txt @orenlion1
+/tests/test_disclosure_transfer.py @orenlion1
