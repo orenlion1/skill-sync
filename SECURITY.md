@@ -74,9 +74,15 @@ domains, longer identifiers, or punctuation-separated text. Fingerprints avoid c
 literal names; they do not hide easily guessed names from dictionary attacks, so real
 fingerprints are never committed. The public policy holds only a placeholder. The scanner adds
 a JSON list of `{"length", "sha256"}` entries from `DISCLOSURE_PRIVATE_FINGERPRINTS`: CI
-reads it from the repository secret of that name and requires it except on fork and
-Dependabot pull requests, which GitHub runs without secrets; `scripts/check-disclosure.sh`
-reads it from `~/.config/disclosure/private-fingerprints.json` (or
+reads it from the repository secret of that name and requires it on every run. Fork and
+Dependabot pull requests receive no private secret, so their required **Institutional data**
+check fails closed even when public-policy checks would pass. After reviewing all proposed
+code, workflows, and tests, a maintainer may import the reviewed changes into a trusted branch
+in this repository and open a replacement PR. Require all checks, including private disclosure
+coverage, on that replacement's exact head before merging. Never pass secrets to fork code,
+use a privileged PR trigger, skip the required check, or merge first and rely on a later scan.
+The local `scripts/check-disclosure.sh` reads fingerprints from
+`~/.config/disclosure/private-fingerprints.json` (or
 `DISCLOSURE_PRIVATE_FINGERPRINTS_FILE`) and warns when it is absent. Do not submit the original values to a
 public issue, PR discussion, workflow variable, test fixture, or scan log.
 
