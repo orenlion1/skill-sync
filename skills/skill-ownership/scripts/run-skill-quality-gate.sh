@@ -160,11 +160,13 @@ if [[ -n $harness_dir ]]; then
     exit 1
   fi
   mkdir -p "$harness_work"
-  cp -R "$harness_dir/." "$harness_work/"
+  git -C "$harness_work" init -q
+  git -C "$harness_work" fetch -q --depth 1 -- "$harness_dir" "$harness_revision"
+  git -C "$harness_work" checkout -q --detach FETCH_HEAD
 else
   git init --quiet "$harness_work"
   git -C "$harness_work" remote add origin "$harness_repository"
-  git -C "$harness_work" fetch --quiet --depth 1 origin "$harness_revision"
+  git -C "$harness_work" fetch --quiet --depth 1 -- origin "$harness_revision"
   git -C "$harness_work" checkout --quiet --detach FETCH_HEAD
 fi
 resolved_revision=$(git -C "$harness_work" rev-parse HEAD)
@@ -269,13 +271,28 @@ if ((execute_behavioral)); then
   # Opt-in only: this spends model usage and needs the operator's own credentials.
   execution_log="$output_dir/tier3-execution.log"
   : >"$execution_log"
+  execution=(node "$harness_work/scripts/run-evals.js")
+  stub_digest=fd5ee61c7c5f4b943eaadd74140e1a9082e15640e2e8c23fb45ee90202aaa6e4
   if [[ -n $runner_dir ]]; then
-    PATH="$(cd "$runner_dir" && pwd):$PATH"
-    export PATH
+    mkdir "$workspace/runner"
+    cp "$runner_dir/claude" "$workspace/runner/claude"
   fi
-  if ! command -v claude >/dev/null 2>&1; then
-    printf 'error: --execute-behavioral needs the claude command on PATH or in --runner-dir\n' >&2
-    exit 1
+  if [[ -n $runner_dir ]] && python3 -c 'import hashlib,sys; sys.exit(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest()!=sys.argv[2])' "$workspace/runner/claude" "$stub_digest"; then
+    export PATH="$workspace/runner:$PATH"
+  else
+    if [[ ! ${SKILL_EVAL_IMAGE:-} =~ @sha256:[0-9a-f]{64}$ ]]; then
+      echo 'Live execution requires SKILL_EVAL_IMAGE pinned by digest.' >&2
+      exit 1
+    fi
+    mkdir -p "$harness_work/evals/results"
+    execution=(docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges
+      --user "$(id -u):$(id -g)" --pids-limit 128 --memory 1g --tmpfs '/tmp:rw,mode=1777'
+      -e HOME=/tmp -e ANTHROPIC_API_KEY -v "$harness_work:/eval:ro"
+      -v "$harness_work/evals/results:/eval/evals/results:rw")
+    if [[ -n $runner_dir ]]; then
+      execution+=(-v "$workspace/runner/claude:/usr/local/bin/claude:ro")
+    fi
+    execution+=(--entrypoint node "$SKILL_EVAL_IMAGE" /eval/scripts/run-evals.js)
   fi
   executed_skills=0
   for skill_dir in "$harness_work"/skills/*; do
@@ -284,7 +301,7 @@ if ((execute_behavioral)); then
       continue
     fi
     executed_skills=$((executed_skills + 1))
-    if ! node "$harness_work/scripts/run-evals.js" --behavioral "$skill_name" \
+    if ! "${execution[@]}" --behavioral "$skill_name" \
       >>"$execution_log" 2>&1; then
       execution_failed=$((execution_failed + 1))
     fi

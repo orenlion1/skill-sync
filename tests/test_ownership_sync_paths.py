@@ -16,6 +16,9 @@ with patch.object(sys, 'path', [str(SCRIPTS), *sys.path]):
     spec.loader.exec_module(sync)
 
 
+CANONICAL = 'https://github.com/example/fixture'
+
+
 class OwnershipSyncPathTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -31,6 +34,15 @@ class OwnershipSyncPathTests(unittest.TestCase):
         self.git('config', 'user.email', 'fixture@example.invalid')
         self.write_source('SKILL.md', 'fixture version one\n')
         self.release('1.0.0')
+        # Release discovery and publication checks call GitHub; serve them from the fixture.
+        list_tags = sync.releases
+        for name, stub in (('releases', lambda url: list_tags(str(self.source))),
+                           ('published_tags', lambda url: set(list_tags(str(self.source)))),
+                           ('verify_publication', lambda *args: None)):
+            patcher = patch.object(sync, name, side_effect=stub)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.list_tags = list_tags
 
     def git(self, *args):
         return subprocess.check_output(
@@ -48,29 +60,29 @@ class OwnershipSyncPathTests(unittest.TestCase):
         self.git('tag', version)
 
     def apply(self):
-        return sync.apply(self.target, source=str(self.source),
-                          repository_url='https://github.com/example/fixture')
+        return sync.apply(self.target, source=str(self.source), repository_url=CANONICAL)
 
     def test_changed_release_is_rejected(self):
-        with sync.Upstream(str(self.source)) as upstream:
+        with sync.Upstream(str(self.source), CANONICAL) as upstream:
             self.write_source('SKILL.md', 'second revision')
             self.release('2.0.0')
             self.git('tag', '-f', '1.0.0')
-            with self.assertRaisesRegex(ValueError, 'changed during fetch'):
+            with self.assertRaisesRegex(ValueError, 'differs from its published tag'):
                 upstream.files('1.0.0')
 
     def test_option_like_upstream_is_rejected_before_git_runs(self):
         marker = self.outside / 'ran'
         with patch.object(sync.subprocess, 'run', wraps=sync.subprocess.run) as run:
             with self.assertRaisesRegex(ValueError, 'option'):
-                sync.releases(f'--upload-pack=touch {marker}')
+                sync.Upstream(f'--upload-pack=touch {marker}', CANONICAL)
         run.assert_not_called()
         self.assertFalse(marker.exists())
 
     def test_upstream_is_passed_after_option_terminator(self):
         with patch.object(sync.subprocess, 'run', wraps=sync.subprocess.run) as run:
-            with sync.Upstream(str(self.source)) as upstream:
+            with sync.Upstream(str(self.source), CANONICAL) as upstream:
                 upstream.fetch('1.0.0')
+            self.list_tags(str(self.source))
         remote_calls = [call.args[0] for call in run.call_args_list
                         if str(self.source) in call.args[0]]
         self.assertTrue(remote_calls)
@@ -80,7 +92,7 @@ class OwnershipSyncPathTests(unittest.TestCase):
     def test_command_transport_is_refused(self):
         marker = self.outside / 'ran'
         with self.assertRaisesRegex(ValueError, 'ls-remote failed'):
-            sync.releases(f'ext::sh -c touch% {marker}')
+            self.list_tags(f'ext::sh -c touch% {marker}')
         self.assertFalse(marker.exists())
 
     def test_pin_failure_restores_previous_tree(self):
@@ -91,16 +103,31 @@ class OwnershipSyncPathTests(unittest.TestCase):
         self.release('2.0.0')
         replace = sync.os.replace
 
-        def fail_pin(source, target):
-            if target == pin.resolve():
+        def fail_pin(source, target, **kwargs):
+            if Path(target).name == pin.name:
                 raise OSError('pin write failed')
-            replace(source, target)
+            replace(source, target, **kwargs)
 
         with patch.object(sync.os, 'replace', side_effect=fail_pin):
             with self.assertRaises(OSError):
                 self.apply()
         self.assertEqual(pin.read_bytes(), original)
         self.assertEqual((self.target / sync.CARRIED / 'SKILL.md').read_text(), 'fixture version one\n')
+
+    def test_failed_first_adoption_leaves_no_carried_copy_or_pin(self):
+        replace = sync.os.replace
+
+        def fail_pin(source, target, **kwargs):
+            if Path(target).name == Path(sync.versioning.PIN_RELATIVE).name:
+                raise OSError('pin write failed')
+            replace(source, target, **kwargs)
+
+        with patch.object(sync.os, 'replace', side_effect=fail_pin):
+            with self.assertRaises(OSError):
+                self.apply()
+        carried = self.target / sync.CARRIED
+        self.assertEqual([p for p in carried.rglob('*') if p.is_file()] if carried.exists() else [], [])
+        self.assertFalse((self.target / sync.versioning.PIN_RELATIVE).exists())
 
     def test_skills_ancestor_symlink_refuses_adoption_without_external_writes(self):
         (self.target / 'skills').symlink_to(self.outside, target_is_directory=True)

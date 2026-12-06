@@ -1,12 +1,12 @@
 {
   "schema": "skill-ownership-pin/v1",
   "upstream_repository": "https://github.com/orenlion1/skill-ownership",
-  "commit": "5d16d1a5cc32007be0d755795fcf0a741cb0f150",
-  "version": "0.1.7",
+  "commit": "e49fc1b965dd5211ce79b3cb712edd033d6709f4",
+  "version": "0.1.10",
   "local_adaptations": [
     {
       "path": "scripts/sync.py",
-      "reason": "Validate receiving paths and fetched commits, stage ownership updates and restore the previous tree if publication fails. Pass the upstream after an option terminator, reject option-like values and allow only https, ssh and file transports."
+      "reason": "Restore the previous carried tree and pin when an apply fails partway; upstream 0.1.10 writes the carried files before the pin without rollback."
     }
   ]
 }
