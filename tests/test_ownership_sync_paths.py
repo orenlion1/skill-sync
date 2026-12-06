@@ -59,6 +59,30 @@ class OwnershipSyncPathTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'changed during fetch'):
                 upstream.files('1.0.0')
 
+    def test_option_like_upstream_is_rejected_before_git_runs(self):
+        marker = self.outside / 'ran'
+        with patch.object(sync.subprocess, 'run', wraps=sync.subprocess.run) as run:
+            with self.assertRaisesRegex(ValueError, 'option'):
+                sync.releases(f'--upload-pack=touch {marker}')
+        run.assert_not_called()
+        self.assertFalse(marker.exists())
+
+    def test_upstream_is_passed_after_option_terminator(self):
+        with patch.object(sync.subprocess, 'run', wraps=sync.subprocess.run) as run:
+            with sync.Upstream(str(self.source)) as upstream:
+                upstream.fetch('1.0.0')
+        remote_calls = [call.args[0] for call in run.call_args_list
+                        if str(self.source) in call.args[0]]
+        self.assertTrue(remote_calls)
+        for command in remote_calls:
+            self.assertEqual(command[command.index(str(self.source)) - 1], '--')
+
+    def test_command_transport_is_refused(self):
+        marker = self.outside / 'ran'
+        with self.assertRaisesRegex(ValueError, 'ls-remote failed'):
+            sync.releases(f'ext::sh -c touch% {marker}')
+        self.assertFalse(marker.exists())
+
     def test_pin_failure_restores_previous_tree(self):
         self.apply()
         pin = self.target / sync.versioning.PIN_RELATIVE

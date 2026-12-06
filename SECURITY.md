@@ -5,6 +5,12 @@ reports, telemetry, customer or patient records, credentials, and institutional 
 must stay outside published Git objects. A clean scan is evidence for the configured rules,
 not proof that arbitrary prose or encoded data contains no confidential information.
 
+## Reporting a vulnerability
+
+Report vulnerabilities privately through GitHub's private vulnerability reporting: open the
+repository's **Security** tab and choose **Report a vulnerability**. Do not open a public issue,
+pull request or discussion, and do not include credentials or institutional data in the report.
+
 ## Before the first push
 
 CI runs after GitHub receives content. Scan locally before uploading any commit, branch, or
@@ -114,5 +120,5 @@ human review. Reviewed binary approvals authorize specific bytes and paths.
 
 If a credential reaches a remote, revoke or rotate it before history cleanup. Remove
 institutional data from every affected ref and address hosted copies separately. Avoid
-echoing the finding into CI logs or a public issue. Use a private reporting channel with
-the repository owner; no hosted reporting channel has been configured for the new repository.
+echoing the finding into CI logs or a public issue. Report it privately as described in
+[Reporting a vulnerability](#reporting-a-vulnerability).

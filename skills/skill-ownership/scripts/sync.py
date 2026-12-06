@@ -24,10 +24,11 @@ CARRIED = versioning.CARRIED_SKILL
 RELEASE_TAG = re.compile(rf'refs/tags/({versioning.SEMVER})(\^\{{\}})?')
 EXIT_BEHIND = 3
 EXIT_DRIFT = 4
+ALLOWED_PROTOCOLS = 'https:ssh:file'  # never ext:: or other command transports
 
 
 def _git(*args: str, cwd: Path | None = None) -> str:
-    environment = dict(os.environ, GIT_TERMINAL_PROMPT='0')
+    environment = dict(os.environ, GIT_TERMINAL_PROMPT='0', GIT_ALLOW_PROTOCOL=ALLOWED_PROTOCOLS)
     result = subprocess.run(['git', *args], cwd=cwd, capture_output=True, text=True,
                             env=environment)
     if result.returncode:
@@ -41,8 +42,10 @@ def version_key(version: str) -> tuple[int, ...]:
 
 def releases(source: str) -> dict[str, str]:
     """Release tags of the upstream, each mapped to the commit it names."""
+    if not source or source.startswith('-'):
+        raise ValueError(f'upstream must be a repository URL or path, not an option: {source!r}')
     found: dict[str, str] = {}
-    for line in _git('ls-remote', '--tags', source).splitlines():
+    for line in _git('ls-remote', '--tags', '--', source).splitlines():
         sha, _, ref = line.partition('\t')
         match = RELEASE_TAG.fullmatch(ref)
         if match and (match.group(2) or match.group(1) not in found):
@@ -73,7 +76,7 @@ class Upstream:
     def fetch(self, version: str) -> None:
         if version not in self.releases:
             raise ValueError(f'no release {version} at {self.source}')
-        _git('fetch', '--quiet', '--depth', '1', self.source,
+        _git('fetch', '--quiet', '--depth', '1', '--', self.source,
              f'+refs/tags/{version}:refs/tags/{version}', cwd=self.directory)
 
         commit = _git('rev-parse', 'FETCH_HEAD^{commit}', cwd=self.directory).strip()
