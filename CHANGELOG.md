@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.1.2
+
+- Verify published GitHub releases against the canonical tag commit and bind apply to the reviewed version and SHA.
+- Keep private disclosure policy out of public pull request checks and inventory hosted content before publication.
+- Validate annotated tags against main history and verify wheel hashes for disclosure transfer.
+
 ## 0.1.1
 
 - Require private institutional coverage before merging fork or Dependabot contributions.
