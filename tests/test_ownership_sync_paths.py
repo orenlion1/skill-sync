@@ -51,6 +51,33 @@ class OwnershipSyncPathTests(unittest.TestCase):
         return sync.apply(self.target, source=str(self.source),
                           repository_url='https://github.com/example/fixture')
 
+    def test_changed_release_is_rejected(self):
+        with sync.Upstream(str(self.source)) as upstream:
+            self.write_source('SKILL.md', 'second revision')
+            self.release('2.0.0')
+            self.git('tag', '-f', '1.0.0')
+            with self.assertRaisesRegex(ValueError, 'changed during fetch'):
+                upstream.files('1.0.0')
+
+    def test_pin_failure_restores_previous_tree(self):
+        self.apply()
+        pin = self.target / sync.versioning.PIN_RELATIVE
+        original = pin.read_bytes()
+        self.write_source('SKILL.md', 'second revision')
+        self.release('2.0.0')
+        replace = sync.os.replace
+
+        def fail_pin(source, target):
+            if target == pin.resolve():
+                raise OSError('pin write failed')
+            replace(source, target)
+
+        with patch.object(sync.os, 'replace', side_effect=fail_pin):
+            with self.assertRaises(OSError):
+                self.apply()
+        self.assertEqual(pin.read_bytes(), original)
+        self.assertEqual((self.target / sync.CARRIED / 'SKILL.md').read_text(), 'fixture version one\n')
+
     def test_skills_ancestor_symlink_refuses_adoption_without_external_writes(self):
         (self.target / 'skills').symlink_to(self.outside, target_is_directory=True)
         with self.assertRaises(ValueError):

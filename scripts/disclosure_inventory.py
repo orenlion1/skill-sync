@@ -17,6 +17,8 @@ scanner = import_module('scan-institutional-data')
 REPOSITORY = 'orenlion1/skill-sync'
 MAX_LOG_BYTES = 32 * 1024 * 1024
 STATUS = 'Trusted institutional data'
+# Verified before deletion in protected inventory run 47691174260.
+REMOVED_LOG_ATTEMPTS = {(47435887056, 1), (47435905010, 1), (47436873576, 1)}
 
 
 def run(*args, env=None):
@@ -126,7 +128,12 @@ def collect_hosted(directory):
             endpoint = f'actions/runs/{run_id}/attempts/{attempt}'
             try:
                 payload = api(endpoint + '/logs')
-            except subprocess.CalledProcessError:
+            except subprocess.CalledProcessError as error:
+                if json.loads(error.output or b'{}').get('status') != '404':
+                    raise
+                if (run_id, attempt) in REMOVED_LOG_ATTEMPTS:
+                    print(f'Confirmed reviewed deletion for run {run_id}, attempt {attempt}.')
+                    continue
                 # An invalid workflow can have deployment/check metadata but no runner jobs.
                 if list_rows(endpoint + '/jobs?per_page=100', 'jobs'):
                     raise
