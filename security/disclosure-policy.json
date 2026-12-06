@@ -52,5 +52,12 @@
     "support@github.com",
     "noreply@anthropic.com"
   ],
-  "approved_binary_sha256": {}
+  "approved_binary_sha256": {
+    "diagrams/DIAGRAM-carried-skills-flow-dark.png": [
+      "e4a2cec8329a2aab2fc291f7211146dce3a20beaf168086413459c1ebad310b2"
+    ],
+    "diagrams/DIAGRAM-carried-skills-flow-light.png": [
+      "13101c049012be96c3743d4209ffda38bbb8101d5e497d1d49278d153747c86a"
+    ]
+  }
 }
