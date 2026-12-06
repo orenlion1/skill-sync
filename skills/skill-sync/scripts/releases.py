@@ -55,6 +55,22 @@ def git(*args, cwd=None, binary=False, protocol=None):
     return read_process(['git', *args], cwd=cwd, binary=binary, env=env)
 
 
+def read_committed_tree(root, commit):
+    payload = git('--no-replace-objects', 'archive', '--format=tar', commit, 'VERSION', 'LICENSE',
+                  'skill-sync-catalog.json', 'skills', cwd=root, binary=True)
+    require(len(payload) <= MAX_TOTAL, 'release archive exceeds size limit')
+    tree = {}
+    with tarfile.open(fileobj=io.BytesIO(payload), mode='r:') as archive:
+        for item in archive:
+            if item.isdir():
+                continue
+            relative(item.name)
+            require(item.isfile() and item.size <= MAX_FILE, 'unsafe release member: ' + item.name)
+            require(item.name not in tree, 'duplicate release member')
+            tree[item.name] = (archive.extractfile(item).read(), 0o755 if item.mode & 0o111 else 0o644)
+    return tree
+
+
 class Releases:
     def __init__(self, source, protocol):
         self.source = source
@@ -81,18 +97,7 @@ class Releases:
                 'refs/tags/' + version, cwd=directory, protocol=self.protocol)
             commit = git('rev-parse', 'FETCH_HEAD^{commit}', cwd=directory)
             require(commit == self.tags[version], 'release changed during fetch')
-            payload = git('archive', '--format=tar', commit, 'VERSION', 'LICENSE',
-                          'skill-sync-catalog.json', 'skills', cwd=directory, binary=True)
-        require(len(payload) <= MAX_TOTAL, 'release archive exceeds size limit')
-        tree = {}
-        with tarfile.open(fileobj=io.BytesIO(payload), mode='r:') as archive:
-            for item in archive:
-                if item.isdir():
-                    continue
-                relative(item.name)
-                require(item.isfile() and item.size <= MAX_FILE, 'unsafe release member: ' + item.name)
-                require(item.name not in tree, 'duplicate release member')
-                tree[item.name] = (archive.extractfile(item).read(), 0o755 if item.mode & 0o111 else 0o644)
+            tree = read_committed_tree(directory, commit)
         manifest = snapshot(tree)
         require(manifest['version'] == version, 'release tag differs from VERSION')
         return commit, manifest, tree

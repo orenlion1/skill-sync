@@ -187,8 +187,7 @@ def selected_files(manifest, packages, tree, url):
             for path in manifest['packages'][package]['files']}
 
 
-def export(root, output):
-    tree = read_tree(root)
+def export(tree, output):
     manifest = snapshot(tree)
     output = Path(output)
     require(not output.exists(), 'export destination already exists')

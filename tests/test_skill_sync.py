@@ -318,10 +318,22 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(lock.read_bytes(), b'old lock')
 
     def test_exports_are_reproducible_and_include_license(self):
+        self.write('skills/support/.gitignore', 'ignored.txt\n')
+        git(self.source, 'add', '.')
+        git(self.source, 'commit', '-m', 'Track export fixture ignore rules')
+        commit = git(self.source, 'rev-parse', 'HEAD')
+        license_path = 'skills/support/LICENSE'
+        committed_license = (self.source / license_path).read_bytes()
+        self.write(license_path, 'Staged edit\n')
+        git(self.source, 'add', license_path)
+        self.write(license_path, 'Working copy edit\n')
+        self.write('skills/support/ignored.txt', 'Ignored fixture\n')
+        self.write('skills/support/untracked.txt', 'Untracked fixture\n')
         for name in ('export-a', 'export-b'):
             result = subprocess.run([sys.executable, str(CLI), 'export', '--source', str(self.source),
                                      '--output', str(self.base / name)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout)['commit'], commit)
         first = self.base / 'export-a/fixture-1.0.0.tar.gz'
         second = self.base / 'export-b/fixture-1.0.0.tar.gz'
         self.assertEqual(first.read_bytes(), second.read_bytes())
@@ -329,6 +341,9 @@ class SyncTests(unittest.TestCase):
         with tarfile.open(first) as archive:
             self.assertIn('LICENSE', archive.getnames())
             self.assertIn('manifest.json', archive.getnames())
+            self.assertNotIn('skills/support/ignored.txt', archive.getnames())
+            self.assertNotIn('skills/support/untracked.txt', archive.getnames())
+            self.assertEqual(archive.extractfile(license_path).read(), committed_license)
 
 
 if __name__ == '__main__':

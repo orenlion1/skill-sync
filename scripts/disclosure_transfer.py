@@ -37,6 +37,10 @@ def api(path, method='GET', payload=None, binary=False):
 
 
 def verify_destination():
+    repository = api('repos/' + DESTINATION)
+    if (not isinstance(repository, dict) or repository.get('full_name') != DESTINATION
+            or repository.get('private') is not True):
+        raise ValueError('Fingerprint provisioning requires the approved private destination repository.')
     environment = api(DESTINATION_ENVIRONMENT)
     policies = api(DESTINATION_ENVIRONMENT + '/deployment-branch-policies')
     branches = [(row['name'], row['type']) for row in policies['branch_policies']]
