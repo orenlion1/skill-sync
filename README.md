@@ -4,6 +4,55 @@ A tool for publishing and adopting versioned carried skills.
 Canonical skills stay with their source owners. Receiving repositories choose packages,
 review updates and retain their own configuration and workflows.
 
+## Why carried skills
+
+### The problem with vendoring
+
+Copying a skill folder from another repository is easy; keeping it trustworthy is not.
+A plain vendored copy:
+
+- **Loses its provenance.** Nothing records which release or commit it came from, so
+  nobody can tell whether it is current or what changed upstream.
+- **Drifts silently.** Local edits blend into upstream bytes, and the next copy either
+  overwrites them or is skipped because merging by hand is too risky.
+- **Brings the source's assumptions with it.** Templates, policies, CI workflows and
+  generated artifacts of the source repository arrive alongside the skill and start to
+  look like rules of the receiving repository.
+- **Trusts whatever the transport returned.** A moved tag, an unpublished branch or an
+  unreviewed mirror can stand in for a release, and an update applies without review.
+- **Splits dependent skills.** Skills that are released together get updated one at a time
+  and end up on incompatible versions.
+
+### The carried-skills practice
+
+A carried skill is a vendored copy with a contract. This repository applies it to itself:
+
+- **The source owns the skill.** Each skill has one canonical repository that publishes
+  versioned releases with a catalog (`skill-sync-catalog.json`) declaring each package's
+  folder, dependencies and host inputs.
+- **Only the package travels.** The receiver gets the complete `skills/<name>/` folder and
+  nothing else. It supplies its own templates, policies and release process; missing host
+  inputs block only the operations that need them.
+- **Every copy is pinned.** A lock records the publisher, release version, commit and per-file
+  SHA-256. Here, `release-it` is carried from `investigation-skills` through
+  `policy/skill-sync/investigation-skills.json`, and `skill-ownership` through
+  `policy/skill-ownership-pin.json`.
+- **Releases are verified, never assumed.** Only a published, stable GitHub Release whose tag
+  points to the commit the transport returned is adoptable, and Skill Sync and Skill Ownership
+  releases must also have passed their tag-triggered checks. A changed tag, a downgrade or a
+  modified lock stops the operation, and upstream code is never executed.
+- **Changes are previewed, then applied exactly.** Adopt and update are read-only until
+  `--apply` names the reviewed version and commit. Apply writes only the carried folders and
+  their lock, restores the previous bytes if a step fails, and never commits.
+- **Drift is detected; adaptations are declared.** `check` reports whether a copy is current,
+  behind or changed. An intentional local change is kept only when the lock lists its path
+  and reason, and it survives updates.
+- **Fixes flow upstream.** An adaptation is a temporary bridge. For example, this repository
+  carried a hardened `skill-ownership` sync script as a declared adaptation, contributed the
+  fix upstream, then synced to the release that includes it and dropped the adaptation.
+- **The receiver's gates decide.** Updates arrive as an ordinary working-tree change and go
+  through the receiving repository's own pull request checks, review and release process.
+
 ## Skill philosophy
 
 Root files route work to one owning skill. Source distribution, adoption and updating belong
