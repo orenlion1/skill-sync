@@ -84,7 +84,7 @@ Use `python3 scripts/configure-disclosure-secret.py --local` with an approved in
 rotate the environment value. A GitHub-side transfer requires the source workflow to be
 reviewed against the environment recipient key and checked-in wheel hashes before
 dispatch. Update previously prepared source workflows through protected review before
-the next transfer.
+the next transfer. Both provisioning paths require a private destination repository.
 The local `scripts/check-disclosure.sh` reads fingerprints from
 `~/.config/disclosure/private-fingerprints.json` (or
 `DISCLOSURE_PRIVATE_FINGERPRINTS_FILE`) and warns when it is absent. Do not submit the original values to a

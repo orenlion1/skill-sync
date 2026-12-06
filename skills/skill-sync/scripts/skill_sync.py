@@ -13,7 +13,7 @@ import unicodedata
 from catalog import (closure, encoded, entry, export, loads, name, read_tree, relative,
                      require, selected_files, snapshot, upstream_url, version_key)
 from publishers import canonical_url, resolve_release, source_identity
-from releases import Releases
+from releases import Releases, git, read_committed_tree
 
 LOCK_SCHEMA = 'skill-sync-lock/v1'
 
@@ -256,7 +256,13 @@ def main():
             manifest = snapshot(read_tree(args.source))
             result, code = {'catalog': manifest['id'], 'packages': sorted(manifest['packages'])}, 0
         elif args.command == 'export':
-            result, code = export(args.source, args.output), 0
+            source = Path(args.source).resolve(strict=True)
+            require(Path(git('rev-parse', '--show-toplevel', cwd=source)).resolve() == source,
+                    'export source must be a Git repository root')
+            commit = git('rev-parse', 'HEAD^{commit}', cwd=source)
+            result = export(read_committed_tree(source, commit), args.output)
+            result['commit'] = commit
+            code = 0
         else:
             require(args.command == 'adopt' or not args.skill, '--skill is only for adoption; updates keep the selected compatible set')
             require(args.command != 'check' or not args.apply, 'check is read-only')

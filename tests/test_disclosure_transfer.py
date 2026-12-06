@@ -51,6 +51,16 @@ class TransferTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 transfer.workflow(key)
 
+    def test_destination_must_be_the_approved_private_repository(self):
+        endpoint = 'repos/' + transfer.DESTINATION
+        for metadata in ({'full_name': transfer.DESTINATION, 'private': False},
+                         {'full_name': transfer.DESTINATION},
+                         {'full_name': 'example/other', 'private': True}):
+            with self.subTest(metadata=metadata), patch.object(transfer, 'api', return_value=metadata) as api:
+                with self.assertRaisesRegex(ValueError, 'approved private destination'):
+                    transfer.destination_key()
+                api.assert_called_once_with(endpoint)
+
     def test_ciphertext_receipt_is_bound_to_run_request_and_destination(self):
         receipt = {'schema':'disclosure-transfer/v1','source':transfer.SOURCE,
                    'destination':transfer.DESTINATION,'secret':transfer.SECRET,

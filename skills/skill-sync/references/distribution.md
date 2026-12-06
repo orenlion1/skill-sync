@@ -11,7 +11,10 @@ required targets must exist. Keep generic skills self-contained whenever practic
 
 Publish maintained source bytes, never generated rewrites. Export creates a reproducible
 catalog tarball, `manifest.json` with per-file SHA-256/modes, and `SHA256SUMS`. The archive
-includes upstream LICENSE. Export destinations must be new. Consumers currently read
+includes upstream LICENSE. Export reads the Git repository root at its current HEAD
+and reports the source commit. Commit reviewed changes before exporting. Staged,
+unstaged, ignored, and untracked working-copy content is excluded. Export destinations
+must be new. Consumers currently read
 Git release trees directly, validate catalog contents, and do not execute source code.
 Exports are portable review/download artifacts, not an alternative package installer.
 Git stdout is limited to 80 MiB while streaming, with a 120-second deadline per command;
