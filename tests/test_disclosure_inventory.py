@@ -17,6 +17,31 @@ SECRET = 'DISCLOSURE_PRIVATE_FINGERPRINTS'
 
 
 class DisclosureInventoryTests(unittest.TestCase):
+    def test_archive_exceptions_require_exact_attempt_and_not_found(self):
+        approved = min(inventory.REMOVED_LOG_ATTEMPTS)[0]
+        for run_id, attempts, status, passes in (
+            (approved, 1, '404', True), (approved, 2, '404', False),
+            (approved + 1, 1, '404', False), (approved, 1, '403', False),
+        ):
+            def rows(path, key=None):
+                if key == 'workflow_runs':
+                    return [dict(id=run_id, run_attempt=attempts, status='completed')]
+                return [{}] if key == 'jobs' else []
+
+            failure = subprocess.CalledProcessError(1, 'gh', output=json.dumps({'status': status}).encode())
+            with (self.subTest(run=run_id, attempts=attempts, status=status),
+                  tempfile.TemporaryDirectory() as directory,
+                  patch.dict(os.environ, GITHUB_RUN_ID='0'),
+                  patch.object(inventory, 'run', return_value=b'{"has_discussions": false}'),
+                  patch.object(inventory, 'list_rows', side_effect=rows),
+                  patch.object(inventory, 'api', side_effect=failure)):
+                hosted = Path(directory) / 'hosted'
+                if passes:
+                    inventory.collect_hosted(hosted)
+                else:
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        inventory.collect_hosted(hosted)
+
     def test_workflow_keeps_candidate_code_out_of_the_secret_job(self):
         public = (ROOT / '.github/workflows/security.yml').read_text()
         protected = (ROOT / '.github/workflows/private-disclosure.yml').read_text()

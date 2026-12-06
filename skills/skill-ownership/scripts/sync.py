@@ -76,6 +76,10 @@ class Upstream:
         _git('fetch', '--quiet', '--depth', '1', self.source,
              f'+refs/tags/{version}:refs/tags/{version}', cwd=self.directory)
 
+        commit = _git('rev-parse', 'FETCH_HEAD^{commit}', cwd=self.directory).strip()
+        if commit != self.releases[version]:
+            raise ValueError(f'release {version} changed during fetch')
+
     def files(self, version: str) -> dict[str, tuple[bytes, bool]]:
         """Carried files of a release: relative path to (content, executable)."""
         self.fetch(version)
@@ -207,6 +211,23 @@ def apply(repository: Path, source: str | None = None, to: str | None = None,
           repository_url: str | None = None) -> dict:
     """Replace the carried copy with a release and update the pin in the same change."""
     repository = Path(repository)
+    transaction = repository / '.skill-ownership-update'
+    try:
+        transaction.mkdir(mode=0o700)
+    except FileExistsError:
+        raise ValueError(f'An active or interrupted ownership update exists at {transaction}') from None
+    try:
+        result = _apply(repository, source, to, repository_url, transaction)
+    except BaseException:
+        # Retain the previous tree if filesystem failure interrupted restoration.
+        if not (transaction / 'previous').exists():
+            shutil.rmtree(transaction)
+        raise
+    shutil.rmtree(transaction)
+    return result
+
+
+def _apply(repository, source, to, repository_url, transaction):
     pin = _load(repository)
     if pin is None and not source:
         raise ValueError('first adoption needs --upstream <repository>')
@@ -240,32 +261,48 @@ def apply(repository: Path, source: str | None = None, to: str | None = None,
             path = safe_path(repository, CARRIED + '/' + name)
             if path.exists() and not path.is_file():
                 raise ValueError(f'{CARRIED}/{name} must be a regular file')
-        for name in before:
-            if name not in adaptations and name not in release:
-                safe_path(repository, CARRIED + '/' + name).unlink()
         changed = sorted(name for name in set(before) | set(release)
                          if name not in adaptations
                          and before.get(name) != (release[name][0] if name in release else None))
-        for name, (content, executable) in release.items():
-            if name in adaptations and name in before:
-                continue
-            path = safe_path(repository, CARRIED + '/' + name)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(content)
-            path.chmod(0o755 if executable else 0o644)
-        for parent in sorted((p for p in directory.rglob('*') if p.is_dir()), reverse=True):
-            safe_path(repository, parent.relative_to(repository.resolve()).as_posix())
-            if not any(parent.iterdir()):
-                parent.rmdir()
-        if 'SKILL.md' in adaptations:
-            versioning.set_version(safe_path(repository, CARRIED + '/SKILL.md'), target)
         new_pin = {'schema': versioning.PIN_SCHEMA,
                    'upstream_repository': (pin['upstream_repository'] if pin
                                            else repository_url or source),
                    'commit': upstream.releases[target], 'version': target,
                    'local_adaptations': pin['local_adaptations'] if pin else []}
-        pin_path = safe_path(repository, versioning.PIN_RELATIVE)
+        directory.parent.mkdir(parents=True, exist_ok=True)
         pin_path.parent.mkdir(parents=True, exist_ok=True)
-        pin_path.write_text(json.dumps(new_pin, indent=2) + '\n', encoding='utf-8')
+        staged = transaction / 'next'
+        previous = transaction / 'previous'
+        if directory.exists():
+            shutil.copytree(directory, staged, symlinks=True)
+        else:
+            staged.mkdir()
+        for name in before.keys() - release.keys() - adaptations:
+            (staged / name).unlink()
+        for name, (content, executable) in release.items():
+            if name in adaptations and name in before:
+                continue
+            path = staged / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+            path.chmod(0o755 if executable else 0o644)
+        if 'SKILL.md' in adaptations:
+            versioning.set_version(staged / 'SKILL.md', target)
+        for parent in sorted(staged.rglob('*'), reverse=True):
+            if parent.is_dir() and not parent.is_symlink() and not any(parent.iterdir()):
+                parent.rmdir()
+        staged_pin = transaction / 'pin'
+        staged_pin.write_text(json.dumps(new_pin, indent=2) + '\n', encoding='utf-8')
+        if directory.exists():
+            os.replace(directory, previous)
+        try:
+            os.replace(staged, directory)
+            os.replace(staged_pin, pin_path)
+        except BaseException:
+            if not staged.exists():
+                os.replace(directory, staged)
+            if previous.exists():
+                os.replace(previous, directory)
+            raise
         return {'from': pin['version'] if pin else None, 'to': target, 'changed': changed,
                 'preserved': sorted(adaptations & set(before))}

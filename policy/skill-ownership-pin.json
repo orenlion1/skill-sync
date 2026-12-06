@@ -6,7 +6,7 @@
   "local_adaptations": [
     {
       "path": "scripts/sync.py",
-      "reason": "Reject symlinked ancestors and preflight all destinations to keep ownership sync writes inside the receiving repository."
+      "reason": "Validate receiving paths and fetched commits, stage ownership updates and restore the previous tree if publication fails."
     }
   ]
 }
