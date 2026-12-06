@@ -27,6 +27,17 @@ A plain vendored copy:
 
 A carried skill is a vendored copy with a contract. This repository applies it to itself:
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/DIAGRAM-carried-skills-flow-dark.png">
+  <img alt="A source repository publishes a release whose catalog records the tag, commit and checksums. In the receiving repository, Skill Sync reads the catalog without executing it, then verifies the release, previews, applies exactly, and the change is reviewed and merged before check runs. Apply writes the carried skill folder and the lock or pin; check compares the copy with the lock. Declared adaptations, with a path and reason, return upstream as a fix for the next release." src="diagrams/DIAGRAM-carried-skills-flow-light.png">
+</picture>
+
+**Figure 1 — Carried-skill flow.** Solid arrows are the update path; dashed arrows show
+what each step produces, writes or compares. When `check` reports a newer release, the next
+update starts again at Verify release.
+([source](diagrams/DIAGRAM-carried-skills-flow.dot) ·
+[notes](diagrams/DIAGRAM-carried-skills-flow.md))
+
 - **The source owns the skill.** Each skill has one canonical repository that publishes
   versioned releases with a catalog (`skill-sync-catalog.json`) declaring each package's
   folder, dependencies and host inputs.
