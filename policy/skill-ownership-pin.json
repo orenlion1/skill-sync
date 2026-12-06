@@ -6,7 +6,7 @@
   "local_adaptations": [
     {
       "path": "scripts/sync.py",
-      "reason": "Validate receiving paths and fetched commits, stage ownership updates and restore the previous tree if publication fails."
+      "reason": "Validate receiving paths and fetched commits, stage ownership updates and restore the previous tree if publication fails. Pass the upstream after an option terminator, reject option-like values and allow only https, ssh and file transports."
     }
   ]
 }
