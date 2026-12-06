@@ -9,7 +9,8 @@ A downstream repository carries `skills/skill-ownership/` and records where it c
 python3 skills/skill-ownership/scripts/ownership.py sync --repository .
 ```
 
-Read-only. It reads the upstream release tags, checks that the pin's commit is the commit
+Sync uses Git and GitHub CLI to verify published stable releases, default branch ancestry,
+and successful release and security workflows for the tag commit. It checks that the pin's commit is the commit
 of the pinned release, and prints the carried release, the latest release, the files that
 changed between them, and any carried file that differs from its pinned release without
 being declared. `--format json` gives the same facts to a tool.
@@ -42,16 +43,28 @@ directory or a file in it is a symlink.
 
 ## First adoption
 
-With no pin and no carried copy, apply creates both:
+Use GitHub CLI to select the published stable release and Git to check out its commit.
+Run this block from the target repository with a new sibling checkout.
 
 ```sh
-python3 skills/skill-ownership/scripts/ownership.py sync --repository . --apply \
-  --upstream <url-or-path> [--upstream-url <canonical-https-url>]
+(
+  set -eu
+  repo=orenlion1/skill-ownership
+  tag=$(gh release view --repo "$repo" --json tagName --jq .tagName)
+  printf '%s\n' "$tag" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
+  commit=$(gh api "repos/$repo/commits/$tag" --jq .sha)
+  git clone --no-checkout "https://github.com/$repo.git" ../skill-ownership
+  git -C ../skill-ownership merge-base --is-ancestor "$commit" origin/main
+  for workflow in security.yml release.yml; do
+    result=$(gh run list --repo "$repo" --workflow "$workflow" --event push --commit "$commit" \
+      --json headBranch,conclusion --jq "map(select(.headBranch == \"$tag\"))[0].conclusion")
+    test "$result" = success
+  done
+  git -C ../skill-ownership checkout --detach "$commit"
+  python3 ../skill-ownership/skills/skill-ownership/scripts/ownership.py sync \
+    --repository . --apply --to "$tag" --upstream "https://github.com/$repo"
+)
 ```
-
-The script is not in the repository yet at that point, so run it from a checkout of the
-upstream release. `--upstream-url` records the canonical `https` URL in the new pin when
-`--upstream` is not one.
 
 ## Local adaptations
 

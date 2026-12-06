@@ -127,6 +127,14 @@ def _unique_object(pairs):
     return result
 
 
+def validate_repository_url(repository: str) -> None:
+    parsed = urlsplit(repository) if isinstance(repository, str) else None
+    if (parsed is None or parsed.scheme != 'https' or not parsed.hostname
+            or parsed.username is not None or parsed.password is not None or parsed.query
+            or parsed.fragment or not parsed.path.strip('/') or re.search(r'\s', repository)):
+        raise ValueError('invalid pin upstream_repository: expected a plain https URL')
+
+
 def load_pin(path: Path) -> dict:
     """Parse and validate the pin; ValueError names the offending field."""
     pin = json.loads(read_regular(path), object_pairs_hook=_unique_object)
@@ -134,12 +142,7 @@ def load_pin(path: Path) -> dict:
         raise ValueError('pin must hold exactly: ' + ', '.join(sorted(PIN_KEYS)))
     if pin['schema'] != PIN_SCHEMA:
         raise ValueError(f'unsupported pin schema: {pin["schema"]!r}')
-    repository = pin['upstream_repository']
-    parsed = urlsplit(repository) if isinstance(repository, str) else None
-    if (parsed is None or parsed.scheme != 'https' or not parsed.hostname
-            or parsed.username is not None or parsed.password is not None or parsed.query
-            or parsed.fragment or not parsed.path.strip('/') or re.search(r'\s', repository)):
-        raise ValueError('invalid pin upstream_repository: expected a plain https URL')
+    validate_repository_url(pin['upstream_repository'])
     if not isinstance(pin['commit'], str) or not re.fullmatch(r'[0-9a-f]{40}', pin['commit']):
         raise ValueError('invalid pin commit: expected a full 40-character lowercase SHA')
     if not isinstance(pin['version'], str) or not re.fullmatch(SEMVER, pin['version']):

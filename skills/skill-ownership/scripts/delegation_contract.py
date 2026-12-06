@@ -164,13 +164,13 @@ def check_contract_scope(root, policy, contract_text, failures):
     for number, line in enumerate(contract_text.splitlines(), 1):
         match = owned.search(line)
         if match:
-            failures.append(Failure('R4', '%s:%d — the contract names caller-owned token %r'
-                                    % (policy['contract'], number, match.group())))
+            failures.append(Failure('R4', '%s:%d — the contract names a caller-owned token'
+                                    % (policy['contract'], number)))
         match = numeric.search(line)
         if match:
-            failures.append(Failure('R4', '%s:%d — the contract states numeric budget %r, which '
+            failures.append(Failure('R4', '%s:%d — the contract states a numeric budget, which '
                                           'each caller owns'
-                                    % (policy['contract'], number, match.group().strip())))
+                                    % (policy['contract'], number)))
 
 
 def check_caller(root, policy, caller, contract_absolute, compiled, failures):
@@ -254,17 +254,17 @@ def check_registry(root, policy, failures):
             failures.append(Failure('R6', '%s — the delegation signature %r does not match this '
                                           'registered caller, so it could not have detected it'
                                     % (caller, policy['delegation_signature'])))
-    for directory in sorted(p for p in skills.iterdir() if p.is_dir()):
+    for directory in sorted(p for p in skills.iterdir() if p.is_dir() and not p.is_symlink()):
         name = 'skills/' + directory.name
         if name in registered:
             continue
         for path, text in text_files(directory):
             match = signature.search(text)
             if match:
-                failures.append(Failure('R6', '%s — matches the delegation signature at %s (%r) '
+                failures.append(Failure('R6', '%s — matches the delegation signature at %s '
                                               'but is registered neither as a caller nor as an '
                                               'exemption'
-                                        % (name, relative(root, path), match.group())))
+                                        % (name, relative(root, path))))
                 break
 
 
@@ -273,7 +273,15 @@ def audit(root, policy_path=None):
     root = Path(root).resolve()
     failures = []
     try:
+        for path in [policy_path or root / POLICY_RELATIVE, root / 'skills']:
+            if not Path(path).resolve().is_relative_to(root):
+                raise PolicyError('policy or catalog outside repository')
         policy = load_policy(policy_path or root / POLICY_RELATIVE)
+        for name in [policy['contract'], *policy['callers']]:
+            path = Path(name)
+            if (not path.parts or path.is_absolute() or '..' in path.parts
+                    or not (root / path).resolve().is_relative_to(root)):
+                raise PolicyError('declared path outside repository')
     except PolicyError as error:
         return Report([Failure('R7', str(error))], 0, 0)
 
