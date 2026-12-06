@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.1.3
+
+- Export committed package files and restrict private fingerprint setup to private repositories.
+- Verify fetched ownership release commits and stage updates before replacing the carried tree.
+- Reconcile reviewed log deletions during the private publication inventory.
+
 ## 0.1.2
 
 - Verify published GitHub releases against the canonical tag commit and bind apply to the reviewed version and SHA.
