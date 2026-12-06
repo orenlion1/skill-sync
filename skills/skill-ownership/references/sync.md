@@ -33,7 +33,8 @@ python3 skills/skill-ownership/scripts/ownership.py sync --repository . --apply 
 ```
 
 Apply replaces the carried directory with the target release (the latest by default) and
-rewrites the pin's `commit` and `version` in the same change. It then stops: review the
+rewrites the pin's `commit` and `version` in the same change. If any step fails, it restores
+the previous carried copy and pin before reporting the error. It then stops: review the
 working tree and deliver it through the repository's normal path. Sync never commits,
 pushes, or merges.
 

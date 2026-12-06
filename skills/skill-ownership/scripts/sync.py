@@ -324,8 +324,8 @@ def apply(repository: Path, source: str | None = None, to: str | None = None,
           repository_url: str | None = None) -> dict:
     """Apply a release, or leave the carried copy and pin as they were if any step fails.
 
-    Local adaptation: upstream writes the carried files before the pin, so a failure in
-    between left a carried copy that no longer matched its pin.
+    The carried files are written before the pin, so without this a failure in between
+    would leave a carried copy that no longer matches its pin.
     """
     repository = Path(repository)
     snapshot = _snapshot(repository)
