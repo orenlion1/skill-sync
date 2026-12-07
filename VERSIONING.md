@@ -81,6 +81,14 @@ git push origin "refs/tags/$RELEASE_VERSION"
 git ls-remote --tags origin "refs/tags/$RELEASE_VERSION" "refs/tags/$RELEASE_VERSION^{}"
 ```
 
+From a cloud session, whose proxy refuses tag pushes, replace the `git tag -a` and tag
+`git push` commands with the **Tag** workflow of the private
+[publication-staging](https://github.com/orenlion1/publication-staging) repository: dispatch it
+with this repository, `$RELEASE_VERSION` and `$RELEASE_SHA`. It creates the same annotated
+tag as the maintainer, only for a commit on `main` whose `VERSION` matches and whose checks all
+passed, and never moves a tag. Then fetch the tag, run the `git ls-remote` read-back, and
+continue below.
+
 Require an annotated tag whose peeled SHA equals the verified merge SHA. Select the
 push-triggered `Verify Release` run for that exact tag and SHA, wait for success, and
 read back its event, head SHA, conclusion, and URL. Require the tag-triggered `Secret scan` and the protected disclosure run for the tag
