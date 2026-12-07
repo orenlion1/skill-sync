@@ -64,6 +64,12 @@
     ],
     "diagrams/DIAGRAM-skill-sync-overview-dark.png": [
       "503fcaba5c4d8b901c6b383d2d64a43ab34346047c14a5582dd3f6996c7ee443"
+    ],
+    "diagrams/DIAGRAM-one-update-two-paths-light.png": [
+      "7a54077713ba1ef5df485abc7b1a903f196f336abd49f87939d8250c146e5af5"
+    ],
+    "diagrams/DIAGRAM-one-update-two-paths-dark.png": [
+      "03a4dd5e31177781017892fb5c96684976a68217f0d6fd1d7125584b1f7c3c43"
     ]
   }
 }
