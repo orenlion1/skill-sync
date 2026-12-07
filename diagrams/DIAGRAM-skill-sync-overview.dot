@@ -1,0 +1,49 @@
+// Problem, solution and benefit at a glance; modeled on
+// investigation-skills/diagrams/DIAGRAM-investigation-overview.dot.
+// One canonical layout; the renderer supplies the light and dark palettes.
+digraph SkillSyncOverview {
+  rankdir=TB; newrank=true; compound=true;
+  graph [fontname="Trebuchet MS", fontsize=14, splines=true,
+         nodesep=0.55, ranksep=0.95];
+  node [fontname="Trebuchet MS", fontsize=12, style=filled, height=0.45];
+  edge [fontname="Trebuchet MS", fontsize=11];
+
+  subgraph cluster_problem {
+    label="Problem: a copied skill goes stale and drifts"; labeljust=l; style=filled;
+    provenance [shape=box, label="No record of\nrelease or commit"];
+    drift [shape=box, label="Local edits blend\ninto upstream bytes"];
+    baggage [shape=box, label="Source policies and\ntemplates come along"];
+    trust [shape=box, label="Moved tags and mirrors\ntrusted as releases"];
+    { rank=same; provenance; drift; baggage; trust; }
+    provenance -> drift -> baggage -> trust [style=invis, weight=100];
+  }
+
+  subgraph cluster_solution {
+    label="How it works: carry the skill with a lock"; labeljust=l; labelloc=b; style=filled;
+    adopt [shape=oval, label="Select a release"];
+    verify [shape=oval, label="Verify release"];
+    preview [shape=oval, label="Preview"];
+    apply [shape=oval, label="Apply exactly"];
+    check [shape=oval, label="Check"];
+    { rank=same; adopt; verify; preview; apply; check; }
+    adopt -> verify -> preview -> apply -> check [weight=100];
+  }
+
+  subgraph cluster_benefit {
+    label="Benefit: carried skills you can trust and update"; labeljust=l; labelloc=b;
+    style=filled;
+    pinned [shape=box, label="Every copy pinned\nversion · commit · SHA-256"];
+    declared [shape=box, label="Drift reported,\nadaptations declared"];
+    reviewed [shape=box, label="Updates reviewed\nlike any change"];
+    { rank=same; pinned; declared; reviewed; }
+    pinned -> declared -> reviewed [style=invis, weight=100];
+  }
+
+  drift -> verify [style=invis];
+  baggage -> preview [style=invis];
+  provenance -> adopt [ltail=cluster_problem, lhead=cluster_solution, label="  replaced by"];
+  verify -> pinned [style=invis];
+  preview -> declared [style=invis];
+  apply -> reviewed [style=invis];
+  check -> reviewed [lhead=cluster_benefit, label="  delivers"];
+}

@@ -13,7 +13,7 @@ refuse_symlink() {
   [[ ! -L "$1" ]] || { printf 'Refusing symlink: %s\n' "${1#"$repository_root/"}" >&2; exit 1; }
 }
 
-for name in carried-skills-flow; do
+for name in skill-sync-overview carried-skills-flow; do
   source_path="$diagrams/DIAGRAM-$name.dot"
   refuse_symlink "$source_path"
   test -f "$source_path" || { printf 'Missing diagram source: %s\n' "$source_path" >&2; exit 1; }
