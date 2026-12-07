@@ -58,6 +58,12 @@
     ],
     "diagrams/DIAGRAM-carried-skills-flow-light.png": [
       "13101c049012be96c3743d4209ffda38bbb8101d5e497d1d49278d153747c86a"
+    ],
+    "diagrams/DIAGRAM-skill-sync-overview-light.png": [
+      "03bc85549851c280880112f57eb0eda504cedcb297881ff8efd4f33b63383aa0"
+    ],
+    "diagrams/DIAGRAM-skill-sync-overview-dark.png": [
+      "503fcaba5c4d8b901c6b383d2d64a43ab34346047c14a5582dd3f6996c7ee443"
     ]
   }
 }
