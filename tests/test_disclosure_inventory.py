@@ -135,6 +135,44 @@ class DisclosureInventoryTests(unittest.TestCase):
             self.assertNotIn('institution-fingerprint', result.stdout + result.stderr)
 
 
+    def test_private_candidate_scan_judges_only_commits_pushed_here_and_redacts(self):
+        fingerprint = 'syntheticinstitution'
+        with tempfile.TemporaryDirectory() as directory:
+            work = initialize_inventory(directory, message=fingerprint)
+            payload = work / 'event.json'
+            command = [sys.executable, str(ROOT / 'scripts/disclosure_inventory.py'), 'scan-candidate-private']
+            environment = dict(os.environ, RUNNER_TEMP=directory, GITHUB_EVENT_PATH=str(payload),
+                               GITHUB_EVENT_NAME='workflow_run')
+            environment.pop(SECRET, None)
+
+            def run(event='push', head=inventory.REPOSITORY, secret=True):
+                row = {'path': '.github/workflows/security.yml', 'event': event, 'head_sha': 'a' * 40,
+                       'head_branch': 'test', 'repository': {'full_name': inventory.REPOSITORY},
+                       'head_repository': {'full_name': head}}
+                payload.write_text(json.dumps({'repository': {'private': False}, 'workflow_run': row}))
+                env = dict(environment, **({SECRET: private_fingerprints(fingerprint)} if secret else {}))
+                return subprocess.run(command, env=env, capture_output=True, text=True)
+
+            result = run()
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn('Private disclosure scan blocked publication', result.stdout)
+            self.assertNotIn(fingerprint, (result.stdout + result.stderr).lower())
+            self.assertNotIn('institution-fingerprint', result.stdout + result.stderr)
+            self.assertEqual(run(secret=False).returncode, 2)
+            self.assertEqual(run(event='pull_request').returncode, 2)
+            self.assertEqual(run(head='example/fork').returncode, 2)
+
+    def test_private_candidate_job_reads_the_secret_only_for_pushes_here(self):
+        protected = (ROOT / '.github/workflows/private-disclosure.yml').read_text()
+        job = protected.split('  private-candidate:', 1)[1]
+        self.assertIn("github.event.workflow_run.event == 'push'", job)
+        self.assertIn('github.event.workflow_run.head_repository.full_name == github.repository', job)
+        self.assertIn("github.ref == 'refs/heads/main'", job)
+        self.assertIn('ref: ${{ github.sha }}', job)
+        self.assertIn('environment: disclosure', job)
+        self.assertIn('secrets.' + SECRET, job)
+        self.assertIn('disclosure_inventory.py report-private', job)
+
 def initialize_inventory(directory, message='Public fixture'):
     work = Path(directory) / 'disclosure-inventory'
     work.mkdir()

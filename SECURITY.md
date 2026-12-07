@@ -54,8 +54,15 @@ SHA-pinned actions, and a checksum-pinned Gitleaks release. Checkout credentials
   content and paths. A public repository's candidate job uses only the public policy
   and has no disclosure environment or private fingerprint input. Both jobs verify
   live visibility before scanning. The private job also requires a private event.
+- **Private institutional data** also runs from protected main when the Security workflow
+  completes, but only for a commit pushed to this repository: never for a fork or a pull
+  request run, whose attacker-chosen text could turn a verdict into a guessing oracle. It
+  scans that commit's Git objects and ref name with the `DISCLOSURE_PRIVATE_FINGERPRINTS`
+  secret of the `disclosure` environment, restricted to `main`, discards the scanner's
+  output, and posts only pass or fail. A fork contribution gets this status after a
+  maintainer imports the reviewed commit into a branch here.
 
-Require **Secret scan**, **Trusted institutional data**, **Tests**, and
+Require **Secret scan**, **Trusted institutional data**, **Private institutional data**, **Tests**, and
 **Skill Quality Gate** on main and before stable tag creation. Keep the tag-creator
 restriction in a separate ruleset so its designated actor cannot bypass the checks
 or tag immutability. Require code-owner review for workflow, scanner, hook, and policy
@@ -93,7 +100,10 @@ dispatch. Update previously prepared source workflows through protected review b
 the next transfer. Both provisioning paths require a private destination repository.
 The local `scripts/check-disclosure.sh` reads fingerprints from
 `~/.config/disclosure/private-fingerprints.json` (or
-`DISCLOSURE_PRIVATE_FINGERPRINTS_FILE`) and warns when it is absent. Do not submit the original values to a
+`DISCLOSURE_PRIVATE_FINGERPRINTS_FILE`) and warns when it is absent; a local copy is never a
+prerequisite for pushing, merging or releasing, because **Private institutional data** holds
+the private coverage. On this public repository, set that environment secret in GitHub's
+settings or API; the provisioning helpers above serve private destinations only. Do not submit the original values to a
 public issue, PR discussion, workflow variable, test fixture, or scan log.
 
 Private paths (`docs`, `logs`, `outputs`, `inputs`, tool caches, real environment files, key
@@ -109,9 +119,8 @@ any differences before proceeding. The manual workflow scans advertised Git refs
 retained repository metadata, PRs, issues, release notes, and Actions logs for private
 fingerprints. Scan those hosted inputs for credentials separately. Retained logs will become
 public, including private policy verdicts from older runs. Review that history and remove
-sensitive hosted copies before cutover. Retire the destination fingerprint secret after the
-private checks and before changing visibility. Keep future private fingerprint checks and
-results in a separate maintainer-only system with no candidate-dependent public output.
+sensitive hosted copies before cutover. After the change, private fingerprint checks continue only through **Private
+institutional data**, which judges maintainer-pushed commits and publishes no detail.
 
 Wikis, deleted server-retained objects, other clones, and ignored local evidence are
 outside the manual scan. Discussions and retained assets require separate review.
