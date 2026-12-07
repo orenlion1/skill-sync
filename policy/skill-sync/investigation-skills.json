@@ -1,6 +1,6 @@
 {
   "catalog": "investigation-skills",
-  "commit": "ba6e78a348458921748f4fe5688a159e611cb6d6",
+  "commit": "710cdab2cac0e2e4466b956b04d7c414bd44b853",
   "files": {
     "skills/release-it/LICENSE": {
       "mode": 420,
@@ -8,11 +8,15 @@
     },
     "skills/release-it/SKILL.md": {
       "mode": 420,
-      "sha256": "a38e482160e945a408d0db81a7216c63d6642a0d2ba818258d3715b82dd9ddb3"
+      "sha256": "29a43105260d8ce2348ae6d2419c221166912acb57064c4a809e0addebc36980"
+    },
+    "skills/release-it/references/delegated-tagging.md": {
+      "mode": 420,
+      "sha256": "6fa7c9eb396a699e8440c3d8e7ce3dcf2ac8d471598c10adf9d22e484b4f2634"
     },
     "skills/release-it/references/disclosure-checks.md": {
       "mode": 420,
-      "sha256": "658ec7f0f87354e03836b2ae0d54b62719ee194c830f59239416f739343f4b8e"
+      "sha256": "63dbe54b05068a9088836f5d1ed2a448bda18282b53fdc459dfcbb1566523eb7"
     }
   },
   "local_adaptations": [],
@@ -24,5 +28,5 @@
   ],
   "schema": "skill-sync-lock/v1",
   "upstream": "https://github.com/orenlion1/investigation-skills",
-  "version": "0.1.31"
+  "version": "0.1.39"
 }

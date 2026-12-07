@@ -6,7 +6,7 @@ matching file in `templates/policy/`.
 | File | Required | Check | Purpose |
 | --- | --- | --- | --- |
 | `root-contract.json` | Always | `root-contract`, `skill-validation` | Root files, line budget, clause, section allowlist, routing coverage |
-| `skill-ownership-pin.json` | Always, downstream | `pin` | Which upstream release the carried copy came from |
+| `skill-sync/<catalog>.json` | Always, downstream | `lock` | The Skill Sync lock that carries this skill |
 | `skill-size-baseline.json` | Optional | `size-ratchet` | Recorded `SKILL.md` sizes |
 | `delegation-contract.json` | Optional | `delegation-contract` | One shared definition of delegation machinery |
 | `vendored-imports.json` | Optional | `vendored-imports` | Pins for skills imported from other repositories |
@@ -22,19 +22,12 @@ how many sections and skills a run must have checked, so an empty scan cannot pa
 The optional `docs` key adds README and diagram checks: required README sections, complete
 diagram sets, and a routing diagram that mentions every routed skill.
 
-## skill-ownership-pin.json
+## skill-sync/<catalog>.json
 
-Schema `skill-ownership-pin/v1` with exactly these keys:
-
-| Key | Value |
-| --- | --- |
-| `upstream_repository` | Plain `https` URL of the upstream repository |
-| `commit` | Full 40-character lowercase commit of the release |
-| `version` | The release's `VERSION`; must equal the carried `metadata.version` |
-| `local_adaptations` | List of `{path, reason}` for files inside the carried skill that differ on purpose |
-
+Written by Skill Sync, never by hand except to declare `local_adaptations`. Schema
+`skill-sync-lock/v1`; [carrying](carrying.md) lists what the `lock` check reads from it.
 The carried `SKILL.md` declares its release as one quoted `metadata.version` and no other
-`metadata` key. Where the copy came from lives only in the pin.
+`metadata` key. Where the copy came from lives only in the lock.
 
 ## skill-size-baseline.json
 

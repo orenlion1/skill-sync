@@ -48,7 +48,8 @@ bash scripts/check.sh
 The bumper validates all inputs before writing VERSION and package metadata. Review all
 changes, including MIT attribution and local-output exclusion. Commit only authorized files.
 Run `bash scripts/check-disclosure.sh` before pushing. Push the preparation branch, open a
-PR, and wait for `Tests`, `Skill Quality Gate`, `Secret scan`, and `Trusted institutional data`.
+PR, and wait for `Tests`, `Skill Quality Gate`, `Secret scan`, `Trusted institutional data` and
+`Private institutional data`.
 Immediately reread protection, mergeability, review threads, checks, and head SHA.
 Use `gh pr merge --squash --match-head-commit <reviewed-head>` without bypass flags.
 
@@ -62,10 +63,11 @@ That message is not a missing release prerequisite. Do not ask for a fingerprint
 export an Actions secret, or create/install a local fingerprint file solely to release.
 
 Require **Trusted institutional data** and **Secret scan** on the exact reviewed PR
-head. While the repository is private, the trusted check requires private coverage
+head, and require **Private institutional data**, which scans every commit pushed here with
+the private fingerprints from the `disclosure` environment, so no local fingerprint file is
+needed to push, merge or release. While the repository is private, the trusted check requires private coverage
 from protected main using the `disclosure` environment. On a public repository, the
-trusted candidate check uses public policy. Keep private verification in the
-maintainer-only workflow described in [SECURITY.md](SECURITY.md).
+trusted candidate check uses public policy; [SECURITY.md](SECURITY.md) describes both.
 
 ## Tag verification and publication
 

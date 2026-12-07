@@ -1,0 +1,112 @@
+{
+  "catalog": "skill-ownership",
+  "commit": "13344ba5281312df2de3c4de0f0d698572e55a9e",
+  "files": {
+    "skills/skill-ownership/LICENSE": {
+      "mode": 420,
+      "sha256": "cfb86b7ebc73530bd9fc28b8ed971d0a2b2a3ddd316b547283726261ed774c35"
+    },
+    "skills/skill-ownership/SKILL.md": {
+      "mode": 420,
+      "sha256": "367beee72b96f49c67a3a2e719705c570f76d6befe5b55b80b28aeba5e8f06a0"
+    },
+    "skills/skill-ownership/references/carrying.md": {
+      "mode": 420,
+      "sha256": "bed2d68b96ea71a214465a646ff48dc08b2b479127a4a0c5518330b2ae585a0a"
+    },
+    "skills/skill-ownership/references/economization.md": {
+      "mode": 420,
+      "sha256": "9b99529583fa24bec0347f5cf65a972a81fdbb53df7c2d9943b5966e0102a423"
+    },
+    "skills/skill-ownership/references/evals.md": {
+      "mode": 420,
+      "sha256": "1b0fb33ac1a385573c7798638ed8e46a0bd30c68992d1b812a49bc0d72c55ad2"
+    },
+    "skills/skill-ownership/references/naming.md": {
+      "mode": 420,
+      "sha256": "a1b1ef8394a5294170bbf08f4a28680ad3c51ffa6b88f2b691d2d7667c7af1cd"
+    },
+    "skills/skill-ownership/references/policy-schemas.md": {
+      "mode": 420,
+      "sha256": "e3114b84074f886bf1442219a3e87bc9eada853528c98e9110ecb752d46ca3f0"
+    },
+    "skills/skill-ownership/references/principle.md": {
+      "mode": 420,
+      "sha256": "adae03e2f15e4069a891b52d56d4f3e7288dd147443317aaec61dd982e12d9f4"
+    },
+    "skills/skill-ownership/references/refactor.md": {
+      "mode": 420,
+      "sha256": "be3fb61e69ea138bcc8a6ecaf2b158de9c8341c116c009ab651bc36568370f0a"
+    },
+    "skills/skill-ownership/scripts/audit.py": {
+      "mode": 420,
+      "sha256": "08d772b6276270f00dd43ced380f3da1f1d9b82e8086356a4e1e1aecd5a9d645"
+    },
+    "skills/skill-ownership/scripts/delegation_contract.py": {
+      "mode": 493,
+      "sha256": "8ef60fb86bb716fa02b776f3dc0508495ab76bd83aec1ae80de4d89181646484"
+    },
+    "skills/skill-ownership/scripts/docs_contract.py": {
+      "mode": 420,
+      "sha256": "6c34eca1bbd5b279c5ae83f9e046444e23c0eac30c624767ce658771d50e2507"
+    },
+    "skills/skill-ownership/scripts/guardrails.py": {
+      "mode": 420,
+      "sha256": "b8818332edc3b807c65465f4e04b0e18fbc4c675b867758d8ffd99d68e67cce4"
+    },
+    "skills/skill-ownership/scripts/ownership.py": {
+      "mode": 420,
+      "sha256": "75de9e02a5969b099f82da311854cf74e21f30d8dadc8898d21d9f1d3d92a764"
+    },
+    "skills/skill-ownership/scripts/root_contract.py": {
+      "mode": 420,
+      "sha256": "a152122c21015db53d832c53aee0b038d00b654af214a71057ba8673f657b473"
+    },
+    "skills/skill-ownership/scripts/run-skill-quality-gate.sh": {
+      "mode": 493,
+      "sha256": "5714af53f7d0830ee68fe4cc2143599cfcc97666aab60f7ead80fbbc3d33dc3b"
+    },
+    "skills/skill-ownership/scripts/skill_validation.py": {
+      "mode": 493,
+      "sha256": "c6c48db2583fa269af827b5de0b0688eb71bff58ab056457067d22ca44ffec46"
+    },
+    "skills/skill-ownership/scripts/vendored_imports.py": {
+      "mode": 420,
+      "sha256": "97855c4bae9d10fde94f2c3d4e6e5b3f9031d0084e7f058a67e010a8994434e5"
+    },
+    "skills/skill-ownership/scripts/versioning.py": {
+      "mode": 420,
+      "sha256": "4feea189fbc5629fbbcff2543d30467979175dff73d727cf49e9f6a95c16ea32"
+    },
+    "skills/skill-ownership/templates/policy/README.md": {
+      "mode": 420,
+      "sha256": "ee8daef06befa34e825b1e376dd1f59f185381a138428235138e48691069ca02"
+    },
+    "skills/skill-ownership/templates/policy/delegation-contract.json": {
+      "mode": 420,
+      "sha256": "7996de84f1a5317eda5fb3fcb62c2753690617215ba78a2fc0fac403d7ff2f73"
+    },
+    "skills/skill-ownership/templates/policy/root-contract-docs.json": {
+      "mode": 420,
+      "sha256": "9a2028e134cc1fc5d69821e388c6884516b7a1c6a0166da73f085d731913c93e"
+    },
+    "skills/skill-ownership/templates/policy/root-contract.json": {
+      "mode": 420,
+      "sha256": "195d1bde6697a861b77365d28076b6c689030ebac0c058f73ad0dfce3e69bff9"
+    },
+    "skills/skill-ownership/templates/policy/vendored-imports.json": {
+      "mode": 420,
+      "sha256": "26e310ce69156de24de84318f411fee0618a21ebf835daae1758eac4d2623499"
+    }
+  },
+  "local_adaptations": [],
+  "packages": [
+    "skill-ownership"
+  ],
+  "roots": [
+    "skill-ownership"
+  ],
+  "schema": "skill-sync-lock/v1",
+  "upstream": "https://github.com/orenlion1/skill-ownership",
+  "version": "0.1.14"
+}

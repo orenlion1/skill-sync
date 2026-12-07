@@ -17,6 +17,7 @@ scanner = import_module('scan-institutional-data')
 REPOSITORY = 'orenlion1/skill-sync'
 MAX_LOG_BYTES = 32 * 1024 * 1024
 STATUS = 'Trusted institutional data'
+PRIVATE_STATUS = 'Private institutional data'
 # Verified before deletion in protected inventory run 47691174260.
 REMOVED_LOG_ATTEMPTS = {(47435887056, 1), (47435905010, 1), (47436873576, 1)}
 
@@ -62,6 +63,30 @@ def candidate():
             or not re.fullmatch('[a-f0-9]{40}', sha)):
         raise ValueError('unexpected workflow identity')
     return sha
+
+
+def pushed_candidate():
+    """A commit this repository pushed: the only candidates the private fingerprints may judge.
+
+    A public verdict on attacker-chosen text would reveal which guesses match, so forks and
+    pull request runs never reach the secret; their commits need a maintainer import.
+    """
+    row = event_payload()['workflow_run']
+    sha = candidate()
+    if (os.environ['GITHUB_EVENT_NAME'] != 'workflow_run' or row.get('event') != 'push'
+            or (row.get('head_repository') or {}).get('full_name') != REPOSITORY):
+        raise ValueError('private scans only judge commits pushed to this repository')
+    return sha
+
+
+def scan_candidate_private(directory):
+    policy = scanner.load_policy(scanner.DEFAULT_POLICY, require_private=True, include_private=True)
+    with open(os.devnull, 'w') as sink, redirect_stdout(sink):
+        result = scanner.Scanner(directory / 'history.git', policy).scan(staged=False)
+        name = event_payload()['workflow_run']['head_branch'] or ''
+        result = int(bool(result or scanner.content_rules(name, policy)))
+    print(f"Private disclosure scan {'blocked publication' if result else 'passed'}; details omitted.")
+    return result
 
 
 def fetch_git(directory, sha):
@@ -199,13 +224,21 @@ def main():
             private = command == 'scan-private'
             require_mode(private)
             return scan(directory, private)
-        elif command == 'report':
-            sha = candidate()
+        elif command == 'collect-candidate':
+            sha = pushed_candidate()
+            directory.mkdir(mode=0o700)
+            fetch_git(directory / 'history.git', sha)
+        elif command == 'scan-candidate-private':
+            pushed_candidate()
+            return scan_candidate_private(directory)
+        elif command in ('report', 'report-private'):
+            sha = pushed_candidate() if command == 'report-private' else candidate()
             if sha is None:
                 raise ValueError('missing candidate')
             state = 'success' if os.environ['SCAN_OUTCOME'] == 'success' else 'failure'
             target = f'https://github.com/{REPOSITORY}/actions/runs/{int(os.environ["GITHUB_RUN_ID"])}'
-            api('statuses/' + sha, '--method', 'POST', '-f', 'context=' + STATUS,
+            context = PRIVATE_STATUS if command == 'report-private' else STATUS
+            api('statuses/' + sha, '--method', 'POST', '-f', 'context=' + context,
                 '-f', 'state=' + state, '-f', 'target_url=' + target)
         else:
             raise ValueError('unknown command')

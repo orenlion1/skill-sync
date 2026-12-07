@@ -12,7 +12,7 @@ import re
 import sys
 from urllib.parse import urlsplit
 
-# The carried skill-ownership copy is pinned by policy/skill-ownership-pin.json, not here.
+# The carried skill-ownership copy is locked by Skill Sync under policy/skill-sync/, not here.
 CARRIED_SKILL = 'skills/skill-ownership'
 VERSION = re.compile(r'[0-9]+\.[0-9]+\.[0-9]+')
 

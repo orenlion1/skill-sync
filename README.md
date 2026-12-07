@@ -47,7 +47,7 @@ update starts again at Verify release.
 - **Every copy is pinned.** A lock records the publisher, release version, commit and per-file
   SHA-256. Here, `release-it` is carried from `investigation-skills` through
   `policy/skill-sync/investigation-skills.json`, and `skill-ownership` through
-  `policy/skill-ownership-pin.json`.
+  `policy/skill-sync/skill-ownership.json`.
 - **Releases are verified, never assumed.** Only a published, stable GitHub Release whose tag
   points to the commit the transport returned is adoptable, and Skill Sync and Skill Ownership
   releases must also have passed their tag-triggered checks. A changed tag, a downgrade or a
