@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / 'skills/skill-sync/scripts/skill_sync.py'
@@ -170,6 +171,67 @@ class SyncTests(unittest.TestCase):
         self.assertFalse(self.lock().exists())
         run['conclusion'] = 'success'
         self.run_cli('adopt', *options, bind=False, publisher=publisher, env=self.github_environment(responses))
+
+    def test_skill_ownership_release_requires_both_tag_runs(self):
+        repository = 'orenlion1/skill-ownership'
+        publisher = 'https://github.com/' + repository
+        commit = git(self.source, 'rev-parse', '1.0.0^{commit}')
+        responses = self.github_responses(repository, '1.0.0')
+        runs = {}
+        for workflow in ('release.yml', 'security.yml'):
+            endpoint = ('repos/' + repository + '/actions/workflows/' + workflow + '/runs?per_page=100'
+                        '&event=push&status=success&branch=1.0.0&head_sha=' + commit)
+            runs[workflow] = {'event': 'push', 'head_branch': '1.0.0', 'head_sha': commit,
+                              'conclusion': 'success', 'head_repository': {'full_name': repository}}
+            responses[endpoint] = {'workflow_runs': [runs[workflow]]}
+        runs['security.yml']['conclusion'] = 'failure'
+        options = ['--skill', 'profile-manager', '--to', '1.0.0', '--expect-commit', commit, '--apply']
+        rejected = self.run_cli('adopt', *options, code=1, bind=False, publisher=publisher,
+                                env=self.github_environment(responses))
+        self.assertIn('no successful exact-tag run: security.yml', rejected)
+        self.assertFalse(self.lock().exists())
+        runs['security.yml']['conclusion'] = 'success'
+        self.run_cli('adopt', *options, bind=False, publisher=publisher, env=self.github_environment(responses))
+
+    def test_check_without_upstream_reads_every_lock_and_reports_the_worst(self):
+        sys.path.insert(0, str(CLI.parent))
+        try:
+            import skill_sync
+        finally:
+            sys.path.remove(str(CLI.parent))
+        self.adopt('--apply')
+        second = json.loads(self.lock().read_text())
+        second['catalog'] = 'second'
+        (self.target / 'policy/skill-sync/second.json').write_text(json.dumps(second))
+        statuses = {'fixture': ({'catalog': 'fixture', 'status': 'current'}, 0),
+                    'second': ({'catalog': 'second', 'status': 'update-available'}, 3)}
+        seen = []
+        def operate(args):
+            # Locks are read in sorted order: fixture.json, then second.json.
+            seen.append((args.upstream, args.upstream_url))
+            return statuses[('fixture', 'second')[len(seen) - 1]]
+        args = skill_sync.argparse.Namespace(repository=str(self.target), upstream=None, upstream_url=None,
+                                             to=None, expect_commit=None, skill=None, apply=False,
+                                             command='check')
+        with unittest.mock.patch.object(skill_sync, 'operate', side_effect=operate):
+            result, code = skill_sync.check_all(args)
+        self.assertEqual(code, 3)
+        self.assertEqual([r['status'] for r in result['catalogs']], ['current', 'update-available'])
+        self.assertEqual(seen, [('https://example.invalid/fixture', None)] * 2)
+        statuses['fixture'] = ({'catalog': 'fixture', 'status': 'drift'}, 4)
+        seen.clear()
+        with unittest.mock.patch.object(skill_sync, 'operate', side_effect=operate):
+            self.assertEqual(skill_sync.check_all(args)[1], 4)
+        (self.target / 'policy/skill-sync/second.json').write_text('{}')
+        seen.clear()
+        with unittest.mock.patch.object(skill_sync, 'operate', side_effect=operate):
+            result, code = skill_sync.check_all(args)
+        self.assertEqual(code, 1)
+        self.assertEqual(result['catalogs'][1]['status'], 'error')
+        rejected = subprocess.run([sys.executable, str(CLI), 'check', '--repository', str(self.target),
+                                   '--to', '1.0.0'], capture_output=True, text=True)
+        self.assertEqual(rejected.returncode, 1)
+        self.assertIn("each lock's own publisher", rejected.stderr)
 
     def test_offline_selection_requires_explicit_version_and_reviewed_commit(self):
         rejected = self.run_cli('adopt', '--skill', 'profile-manager', code=1, bind=False)

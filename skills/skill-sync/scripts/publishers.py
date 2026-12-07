@@ -9,7 +9,9 @@ from releases import read_process
 COMMIT = re.compile(r'[0-9a-f]{40}')
 GITHUB = 'https://github.com/'
 GITHUB_REPO = re.compile(r'[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+')
-VERIFY_RELEASE = {'orenlion1/skill-sync': 'release.yml'}
+# Tag-triggered runs that must succeed on the exact release commit before adoption.
+VERIFY_RELEASE = {'orenlion1/skill-sync': ('release.yml',),
+                  'orenlion1/skill-ownership': ('release.yml', 'security.yml')}
 
 
 def canonical_url(value):
@@ -79,15 +81,14 @@ def tag_commit(endpoint, version):
 
 
 def verify_publisher_workflow(repository, endpoint, version, commit):
-    workflow = VERIFY_RELEASE.get(repository)
-    if workflow is None:
-        return
-    result = github_get(endpoint + '/actions/workflows/' + workflow + '/runs?per_page=100'
-                        '&event=push&status=success&branch=' + version + '&head_sha=' + commit)
-    require(any(run.get('event') == 'push' and run.get('head_branch') == version
-                and run.get('head_sha') == commit and run.get('conclusion') == 'success'
-                and (run.get('head_repository') or {}).get('full_name', '').lower() == repository
-                for run in result['workflow_runs']), 'canonical release verification has no successful exact-tag run')
+    for workflow in VERIFY_RELEASE.get(repository, ()):
+        result = github_get(endpoint + '/actions/workflows/' + workflow + '/runs?per_page=100'
+                            '&event=push&status=success&branch=' + version + '&head_sha=' + commit)
+        require(any(run.get('event') == 'push' and run.get('head_branch') == version
+                    and run.get('head_sha') == commit and run.get('conclusion') == 'success'
+                    and (run.get('head_repository') or {}).get('full_name', '').lower() == repository
+                    for run in result['workflow_runs']),
+                'canonical release verification has no successful exact-tag run: ' + workflow)
 
 
 def resolve_release(publisher, version, expected):

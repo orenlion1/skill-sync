@@ -233,6 +233,29 @@ def operate(args):
     return result, 0
 
 
+def check_all(args):
+    """Check every lock in the receiving repository against its own recorded publisher."""
+    root = Path(args.repository).absolute()
+    directory = safe_path(root, 'policy/skill-sync')
+    require(directory.is_dir(), 'no Skill Sync locks to check')
+    results, codes = [], []
+    for path in sorted(directory.glob('*.json')):
+        catalog_id = path.name.removesuffix('.json')
+        try:
+            lock = read_lock(root, catalog_id)
+            one = argparse.Namespace(**{**vars(args), 'upstream': lock['upstream'], 'upstream_url': None})
+            result, code = operate(one)
+            require(result['catalog'] == catalog_id, 'lock name differs from its catalog')
+        except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
+            result, code = {'catalog': catalog_id, 'status': 'error', 'error': str(error)}, 1
+        results.append(result)
+        codes.append(code)
+    require(bool(results), 'no Skill Sync locks to check')
+    # One unknown result makes the whole report unknown; drift outranks an available update.
+    code = next((c for c in (1, 4, 3) if c in codes), 0)
+    return {'catalogs': results}, code
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
@@ -244,7 +267,8 @@ def main():
     for command in ('adopt', 'check', 'update'):
         sub = commands.add_parser(command)
         sub.add_argument('--repository', required=True)
-        sub.add_argument('--upstream', required=True)
+        sub.add_argument('--upstream', required=command != 'check',
+                         help='publisher to read; check without it reads every lock\'s own')
         sub.add_argument('--upstream-url', help='canonical publisher URL when using a local Git mirror')
         sub.add_argument('--to', help='stable release version')
         sub.add_argument('--expect-commit', help='reviewed full release commit SHA')
@@ -266,7 +290,12 @@ def main():
         else:
             require(args.command == 'adopt' or not args.skill, '--skill is only for adoption; updates keep the selected compatible set')
             require(args.command != 'check' or not args.apply, 'check is read-only')
-            result, code = operate(args)
+            if args.command == 'check' and args.upstream is None:
+                require(not (args.upstream_url or args.to or args.expect_commit),
+                        'checking every lock reads each lock\'s own publisher')
+                result, code = check_all(args)
+            else:
+                result, code = operate(args)
         sys.stdout.write(encoded(result).decode())
         return code
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:

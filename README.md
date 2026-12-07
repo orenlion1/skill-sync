@@ -109,11 +109,20 @@ The agent uses the installed Skill Sync to import and pin Profile Manager. Name 
 compatible catalog skills in the request to import them together. The receiving repository
 supplies their host inputs; missing inputs block only operations that need them.
 
+Skill Ownership, the companion that audits and checks root files against one-owner routing,
+is published the same way. Install both tools in one request:
+
+```text
+Use skill-sync to adopt skill-ownership from https://github.com/orenlion1/skill-ownership into this repository. If the repository holds a legacy policy/skill-ownership-pin.json, migrate it to a skill-sync lock in the same change. Show the preview before applying it. Do not commit the changes.
+```
+
 ### 4. Check for updates
 
 ```text
 Use skill-sync to check whether this repository's carried skills are up to date. Report available updates and undeclared drift without changing files.
 ```
+
+One `check` without `--upstream` reads every lock, so one report covers every source.
 
 ### 5. Apply updates
 

@@ -49,7 +49,8 @@ For GitHub publishers, `check`, `adopt` and `update` select the highest stable u
 with a published, non-draft, non-prerelease GitHub Release by default. GitHub's repository and
 Git tag APIs establish publisher identity and the peeled commit. The Git transport must return
 the same commit. The official Skill Sync publisher also requires a successful Verify Release
-push run for that exact tag and commit. An unavailable check blocks the operation.
+push run for that exact tag and commit, and the official Skill Ownership publisher requires
+successful Verify Release and Security push runs for it. An unavailable check blocks the operation.
 
 For a non-GitHub publisher, obtain a version and full commit SHA through a trusted channel
 independently of the transport, then supply `--to VERSION --expect-commit SHA` even for preview.
@@ -93,3 +94,15 @@ adaptation; a checksum does not prove behavioral compatibility.
 
 Check exits 0 for current/clean, 3 for an available package update, 4 for undeclared drift,
 and 1 when it cannot establish the result. Failed or unreachable source reads are not clean.
+`check` without `--upstream` checks every lock in `policy/skill-sync/` against its recorded
+publisher, reports each catalog, and exits with the most severe result: 1, then 4, then 3.
+A non-GitHub publisher needs its explicit version and commit, so check it alone.
+
+## Migrating a legacy pin
+
+Skill Ownership releases up to 0.1.12 carried `skills/skill-ownership/` with
+`policy/skill-ownership-pin.json` instead of a lock. That folder is an unlocked collision.
+Migrate it in one reviewed change: confirm the copy holds no undeclared change from its
+pinned release, delete the folder and the legacy pin, adopt `skill-ownership` from
+https://github.com/orenlion1/skill-ownership, then reapply and declare any intended
+difference. The carried skill's `references/carrying.md` owns the ownership-side checks.

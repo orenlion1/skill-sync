@@ -43,6 +43,7 @@ python3 skills/skill-sync/scripts/skill_sync.py validate --source .
 python3 skills/skill-sync/scripts/skill_sync.py export --source . --output outputs/package
 python3 skills/skill-sync/scripts/skill_sync.py adopt --repository /target --upstream https://github.com/example/skills --skill example-skill
 python3 skills/skill-sync/scripts/skill_sync.py check --repository /target --upstream https://github.com/example/skills
+python3 skills/skill-sync/scripts/skill_sync.py check --repository /target
 python3 skills/skill-sync/scripts/skill_sync.py update --repository /target --upstream https://github.com/example/skills
 ```
 
