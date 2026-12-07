@@ -88,7 +88,10 @@ From a cloud session, whose proxy refuses tag pushes, replace the `git tag -a` a
 [publication-staging](https://github.com/orenlion1/publication-staging) repository: dispatch it
 with this repository, `$RELEASE_VERSION` and `$RELEASE_SHA`. It creates the same annotated
 tag as the maintainer, only for a commit on `main` whose `VERSION` matches and whose checks all
-passed, and never moves a tag. Then fetch the tag, run the `git ls-remote` read-back, and
+passed, and never moves a tag. It authenticates with the `PROMOTION_TOKEN` secret of
+publication-staging's `promotion` environment; if the run reports that token missing,
+expired or refused, stop and ask the maintainer to refresh it with that repository's
+`scripts/set-promotion-token.py`, never substituting another credential. Then fetch the tag, run the `git ls-remote` read-back, and
 continue below.
 
 Require an annotated tag whose peeled SHA equals the verified merge SHA. Select the
