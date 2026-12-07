@@ -5,8 +5,8 @@ One entry point for a repository that carries this skill: `ownership.py check` r
 check in a fixed order and prints one line per check. A check whose optional policy is
 absent reports `not configured`; a policy that is present but unreadable or malformed
 fails closed. The root contract is the principle itself, so it is always required.
-A downstream repository must also carry a pin that matches its copy of this skill; the
-upstream repository runs with `--upstream`, where VERSION agreement takes the pin's place.
+A downstream repository must also carry the Skill Sync lock that matches its copy of this
+skill; the upstream repository runs with `--upstream`, where VERSION agreement takes its place.
 """
 from __future__ import annotations
 
@@ -24,7 +24,6 @@ import docs_contract  # noqa: E402
 import guardrails  # noqa: E402
 import root_contract  # noqa: E402
 import skill_validation  # noqa: E402
-import sync as sync_module  # noqa: E402
 import vendored_imports  # noqa: E402
 import versioning  # noqa: E402
 
@@ -108,8 +107,8 @@ def check_frontmatter(repository: Path) -> tuple[list[str], str]:
     return versioning.frontmatter_errors(path), 'metadata.version is a single quoted SemVer'
 
 
-def check_pin(repository: Path) -> tuple[list[str], str]:
-    return versioning.pin_errors(repository), 'pin matches the carried copy'
+def check_lock(repository: Path) -> tuple[list[str], str]:
+    return versioning.lock_errors(repository), 'Skill Sync lock matches the carried copy'
 
 
 def check_version_agreement(repository: Path) -> tuple[list[str], str]:
@@ -129,7 +128,7 @@ CHECKS = (
     ('links', check_links),
     ('description-shape', check_description_shape),
 )
-DOWNSTREAM_CHECKS = CHECKS + (('pin', check_pin),)
+DOWNSTREAM_CHECKS = CHECKS + (('lock', check_lock),)
 UPSTREAM_CHECKS = CHECKS + (('version-agreement', check_version_agreement),)
 
 
@@ -162,22 +161,11 @@ def main(argv=None) -> int:
     check.add_argument('--repository', type=Path, default=Path.cwd())
     check.add_argument('--upstream', action='store_true',
                        help='this is the skill-ownership repository itself: require VERSION '
-                            'agreement instead of a downstream pin')
+                            'agreement instead of a downstream lock')
     audit = commands.add_parser(
         'audit', help='read-only report: section classes, routing gaps, size and links')
     audit.add_argument('--repository', type=Path, default=Path.cwd())
     audit.add_argument('--format', choices=('markdown', 'json'), default='markdown')
-    sync = commands.add_parser(
-        'sync', help='report whether the carried copy is behind upstream; --apply updates it')
-    sync.add_argument('--repository', type=Path, default=Path.cwd())
-    sync.add_argument('--upstream', help='where to read releases from (URL or path); '
-                                         'defaults to the pin\'s upstream_repository')
-    sync.add_argument('--upstream-url', help='https URL to record in a new pin at first '
-                                             'adoption, when --upstream is not one')
-    sync.add_argument('--apply', action='store_true',
-                      help='replace the carried copy and update the pin together')
-    sync.add_argument('--to', help='release to apply (default: the latest)')
-    sync.add_argument('--format', choices=('text', 'json'), default='text')
     ratchet = commands.add_parser('ratchet', help='show or record the SKILL.md size baseline')
     ratchet.add_argument('--repository', type=Path, default=Path.cwd())
     ratchet.add_argument('--record', action='store_true',
@@ -200,39 +188,12 @@ def main(argv=None) -> int:
             print(json.dumps(report, indent=2) if args.format == 'json'
                   else audit_module.render_markdown(report), end='\n' if args.format == 'json' else '')
             return 0
-        if args.command == 'sync':
-            return run_sync(repository, args, parser)
         if args.command == 'ratchet':
             return run_ratchet(repository, args.record)
         return run_preserve(repository, args, parser)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f'error: {args.command}: {error}', file=sys.stderr)
         return 1
-
-
-def run_sync(repository: Path, args, parser) -> int:
-    if not args.apply:
-        if args.to or args.upstream_url:
-            parser.error('--to and --upstream-url apply only with --apply')
-        result = sync_module.report(repository, args.upstream)
-        print(json.dumps(result, indent=2) if args.format == 'json'
-              else sync_module.render(result), end='\n' if args.format == 'json' else '')
-        return sync_module.exit_code(result)
-    result = sync_module.apply(repository, args.upstream, args.to, args.upstream_url)
-    if args.format == 'json':
-        print(json.dumps(result, indent=2))
-        return 0
-    if not result['changed']:
-        print(f'sync: already at {result["to"]}; nothing changed')
-        return 0
-    print(f'sync: {result["from"] or "no copy"} -> {result["to"]}; '
-          f'{len(result["changed"])} file(s) changed, pin updated')
-    for name in result['changed']:
-        print(f'  {name}')
-    for name in result['preserved']:
-        print(f'  preserved local adaptation: {name}')
-    print('Review the working tree and deliver it through this repository\'s normal path.')
-    return 0
 
 
 def run_ratchet(repository: Path, record: bool) -> int:

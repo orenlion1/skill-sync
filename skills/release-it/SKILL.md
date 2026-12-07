@@ -27,16 +27,16 @@ Use the host's artifact naming and disclosure checks; preserve unrelated work.
 ## Preparation
 
 Verify remote identity, GitHub authentication, clean synchronized default branch, current
-version, tags, existing releases and protection. Inspect existing outcomes before creating
-anything. Choose the host's next compatible version or the user's explicit version; verify
-its stable tag and release do not already exist. Follow a first-release exception only if
-the host explicitly defines one and there are no existing stable releases.
+version, tags, releases and protection. Inspect existing outcomes first. Choose
+the host's next compatible or the user's explicit version; verify its stable tag and
+release do not already exist. Follow a first-release exception only if the host explicitly
+defines one and there are no existing stable releases.
 
 Run the host bumper's check/preview mode before mutation. Review the complete preparation
 diff, run all required tests and security/disclosure gates, then use the protected PR path.
 Interpret optional local fingerprints and required CI coverage through
 [disclosure checks](references/disclosure-checks.md); do not invent a local secret-copy prerequisite.
-Reread checks, protection, review threads, mergeability and the head immediately before
+Reread checks, protection, review threads, mergeability and the head right before
 merge. Bind the host-supported merge operation to the exact reviewed head; never use bypass
 flags. Auto-merge configuration does not make pending or failed checks pass.
 
@@ -44,18 +44,21 @@ flags. Auto-merge configuration does not make pending or failed checks pass.
 
 Read back the merge commit and synchronize the default branch. Rerun required gates on that
 exact clean revision. Create one annotated tag on that SHA using the host's tag format;
-verify the remote tag and peeled commit. Require the host's push-triggered release and
-security checks to succeed on that exact tag/SHA before creating a draft release.
+verify the remote tag, peeled commit and any host tag-push check. Require the host's
+push-triggered release and security checks to succeed on that exact tag/SHA before creating
+a draft release.
 
-Curate release notes from the actual tag range. Use the host title, repository and changelog
-URLs, never values inherited from the skill's source repository. Publish only after verifying
-the draft and read back its exact tag, title, target, notes, publication timestamp and
+No tag access: [delegated tagging](references/delegated-tagging.md).
+
+Curate release notes from the actual tag range. Use the host title, repository and
+changelog URLs, never the source repository's. Publish only after verifying the draft and
+read back its exact tag, title, target, notes, publication timestamp and
 non-draft/non-prerelease state. Report preparation PR/head, merge/tag/peeled SHAs, CI and
-release URLs, local validation and remaining gaps. Tag push alone is not publication.
+release URLs, local validation and remaining gaps.
 
-Never move a published tag, overwrite a release, force-push, bypass protection, discard
-unrelated changes, publish to a package registry or deploy merely because the host uses
-GitHub Releases. Those actions need their own explicit scope.
+Never move a published tag, overwrite a release, force-push, bypass protection beyond a
+single exception the host contract names and verifies, discard unrelated changes, publish
+to a package registry or deploy; those need their own explicit scope.
 
 ## Common Rationalizations
 

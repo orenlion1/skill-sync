@@ -1,8 +1,8 @@
 ---
 name: skill-ownership
-description: "Audit a repository against skill ownership and refactor it toward a routing table with one skill per capability. Use when adopting, checking, or syncing the ownership contract."
+description: "Audit a repository against skill ownership and refactor it toward a routing table with one skill per capability. Use when adopting, checking, or carrying the ownership contract."
 metadata:
-  version: "0.1.11"
+  version: "0.1.14"
 ---
 
 # Skill Ownership
@@ -31,7 +31,7 @@ python3 skills/skill-ownership/scripts/ownership.py <command> --repository .
 - Adopting the principle in a repository, or checking that a repository still obeys it.
 - A root file is growing, or a rule is stated in more than one place.
 - Adding, moving, or economizing a skill.
-- Checking whether the carried copy is behind upstream, or updating it.
+- Checking that the carried copy matches its Skill Sync lock.
 - Never for releasing a repository or for the work a routed skill owns.
 
 Typical requests, in the order a new repository meets them:
@@ -42,15 +42,15 @@ Typical requests, in the order a new repository meets them:
 | "Audit this repository against skill ownership" | `audit` | Before a refactor, and after root files change |
 | "Refactor the root files into a routing table" | [Refactor](#refactor) | The audit found workflow in a root file |
 | "Run the skill ownership checks" | `check` | Before every pull request, and in CI |
-| "Is our skill-ownership copy up to date?" | `sync` | Periodically, or when a release is announced |
-| "Update skill ownership to the latest release" | `sync --apply` | `sync` exited 3 |
+| "Is our skill-ownership copy up to date?" | Skill Sync `check` | Periodically, or when a release is announced |
+| "Update skill ownership to the latest release" | Skill Sync `update` | `check` exited 3 |
 
 ## Adopt
 
-Follow the [release bootstrap](references/sync.md#first-adoption) in the target repository.
+Adopt the package with Skill Sync, as [carrying](references/carrying.md) shows.
 
-It copies the latest release into `skills/skill-ownership/` and writes
-`policy/skill-ownership-pin.json`; add `--to <version>` for an older release. Next, add a
+It copies the latest release into `skills/skill-ownership/` and writes its lock under
+`policy/skill-sync/`; add `--to <version>` for an older release. Next, add a
 routing row for this skill to the root files so agents find it, then audit. Until a root
 file exists `audit` stops with an error, and until `policy/root-contract.json` exists
 `check` fails the root contract: both are expected before the refactor.
@@ -71,19 +71,18 @@ from `templates/policy/` and raise their minimums to the real counts.
 ## Checks
 
 `check` runs every check and prints one line each. An absent optional policy reports
-`not configured`; a malformed one fails closed. The root contract and the downstream pin are
+`not configured`; a malformed one fails closed. The root contract and the downstream lock are
 always required. [Policy schemas](references/policy-schemas.md) describes each file.
 
 Keep always-loaded text small with the guardrails in
 [economization](references/economization.md): `ratchet --record` admits deliberate growth,
 and `preserve` proves a rewrite lost no command, flag, path or bound.
 
-## Sync
+## Carry
 
-`sync` is read-only by default: it reports the carried release, the latest release, what
-changed between them, and any undeclared drift (exit 0 current and clean, 3 behind, 4
-drift). `sync --apply` replaces the carried copy and updates the pin together.
-[Sync](references/sync.md) covers adoption, local adaptations, and what sync never touches.
+Skill Sync adopts, checks and updates the carried copy; this skill no longer syncs itself.
+The `lock` check verifies the copy against its lock offline. [Carrying](references/carrying.md)
+covers the commands, local adaptations, and migrating a retired `skill-ownership-pin.json`.
 
 ## Evals
 
@@ -109,5 +108,5 @@ quality gate, and optional model execution.
 
 - `ownership.py check` passes, and no check the repository relies on reports `not configured`.
 - The root files are byte-identical and open with the clause.
-- After a sync, the pin and the carried `metadata.version` name the same release.
+- After an update, the lock and the carried `metadata.version` name the same release.
 - A refactor's `preserve` run reports no lost token, or every removal is declared with a reason.
