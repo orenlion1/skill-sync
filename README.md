@@ -4,20 +4,31 @@
 Each receiving repository pins exactly what it carries, sees drift, and updates through its own
 review.**
 
+A *skill* is a folder of agent instructions, such as `skills/profile-manager/SKILL.md` and
+its references. The *source repository* publishes it. A *receiving repository* keeps a copy,
+called a *carried skill*. Skill Sync records each copy in a *lock file*, a JSON file under
+`policy/skill-sync/` that names the release, its commit and each file's SHA-256. *Drift* is a
+carried file that no longer matches its lock. An *adaptation* is a local edit declared in the
+lock, with its path and a reason.
+
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="diagrams/DIAGRAM-skill-sync-overview-dark.png">
-  <img alt="Problem: a copied skill keeps no record of its release, blends local edits into upstream bytes, brings source policies and templates along, and trusts moved tags and mirrors as releases. How it works: select a release, verify it, preview, apply exactly, and check. Benefit: every copy pinned by version, commit and SHA-256; drift reported and adaptations declared; updates reviewed like any change." src="diagrams/DIAGRAM-skill-sync-overview-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/DIAGRAM-one-update-two-paths-dark.png">
+  <img alt="One upstream fix followed along two paths. The example change: the investigation-skills repository publishes release 0.1.41, adding the line 'Confirm before overwriting an existing profile.' to skills/profile-manager/references/profile-store.md. Your repository has 0.1.40 and its own edit, the line 'Keep profiles in docs/profiles/.' added to skills/profile-manager/SKILL.md. Problem path, without Skill Sync, where the folder is copied by hand: 1, no file records which release the copy came from; 2, when 0.1.41 is published nothing compares the copy with the source, so nobody learns of the fix; 3, months later someone copies the folder again, which adds the fix but removes the local edit; result, the fix arrived only because someone remembered, the local edit is gone and there is still no record of the release. Solution path, with Skill Sync, where the folder is carried with a lock file: 1, the lock file policy/skill-sync/investigation-skills.json records release 0.1.40, its commit and each file's SHA-256, and declares the local edit with its path and the reason 'Profiles live in docs/profiles/'; 2, Skill Sync's check command reports status update-available, current 0.1.40, latest 0.1.41; 3, Skill Sync verifies, previews and applies 0.1.41, adding the fix and changing the lock's version from 0.1.40 to 0.1.41 while keeping the declared edit and committing nothing; result, the fix arrived because check reported it, the local edit survived, and the lock file says exactly which release you carry." src="diagrams/DIAGRAM-one-update-two-paths-light.png">
 </picture>
 
-**Figure 1 — Problem, solution, benefit.** Solid arrows are the main handoffs.
-([source](diagrams/DIAGRAM-skill-sync-overview.dot) ·
-[notes](diagrams/DIAGRAM-skill-sync-overview.md))
+**Figure 1 — One upstream fix, two ways to receive it.** Each row shows the same moment on
+both paths. Amber, labelled PROBLEM: the skill folder was copied by hand. Blue, labelled
+SOLUTION: Skill Sync carries it with a lock file. Each file change is shown as a diff: the file
+path, then lines that start with `+` (added) or `-` (removed). The release numbers and line
+text are illustrative.
+([source](diagrams/DIAGRAM-one-update-two-paths.dot) ·
+[notes](diagrams/DIAGRAM-one-update-two-paths.md))
 
 ## The problem
 
 Copying a skill folder from another repository is easy; keeping it trustworthy is not. A plain
-copy records no release or commit, so nobody can tell whether it is current. Local edits blend
-into upstream bytes, so the next copy either overwrites them or is skipped. The source's
+copy records no release or commit, so nobody can tell whether it is current. Local edits mix
+with the source's files, so the next copy either erases them or is skipped. The source's
 templates, policies and workflows arrive alongside the skill and start to look like local
 rules. A moved tag or an unreviewed mirror can stand in for a release, and skills released
 together drift onto incompatible versions.
@@ -38,16 +49,9 @@ dependencies and host inputs. Skill Sync, run in the receiving repository:
    fails. It never commits.
 5. **Checks** each copy against its lock: current, behind or changed.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="diagrams/DIAGRAM-carried-skills-flow-dark.png">
-  <img alt="A source repository publishes a release whose catalog records the tag, commit and checksums. In the receiving repository, Skill Sync reads the catalog without executing it, then verifies the release, previews, applies exactly, and the change is reviewed and merged before check runs. Apply writes the carried skill folder and the lock or pin; check compares the copy with the lock. Declared adaptations, with a path and reason, return upstream as a fix for the next release." src="diagrams/DIAGRAM-carried-skills-flow-light.png">
-</picture>
-
-**Figure 2 — Carried-skill flow.** Solid arrows are the update path; dashed arrows show what
-each step produces, writes or compares. When `check` reports a newer release, the next update
-starts again at Verify release.
-([source](diagrams/DIAGRAM-carried-skills-flow.dot) ·
-[notes](diagrams/DIAGRAM-carried-skills-flow.md))
+The blue path in Figure 1 follows one update through these steps. `check` finds the new
+release, then verify, preview and apply bring it in as one uncommitted change. When `check`
+reports a newer release, the next update starts again at step 2.
 
 ## Why use it
 

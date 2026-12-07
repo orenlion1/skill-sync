@@ -1,0 +1,94 @@
+// The life of one upstream change along two paths: copied by hand (problem, amber) and
+// carried with a lock (solution, blue). Colours here are the light palette; the renderer
+// maps each one to its dark counterpart, so both renditions share one layout.
+// Paired steps share a fixed minimum HEIGHT so both lanes stay top-aligned; raise the pair
+// together if either box grows. Notes: DIAGRAM-one-update-two-paths.md.
+digraph OneUpdateTwoPaths {
+  rankdir=TB; newrank=true; bgcolor="#ffffff"; pad=0.25;
+  graph [fontname="Trebuchet MS", fontsize=15, fontcolor="#1f2328", nodesep=0.45, ranksep=0.42];
+  node [shape=plain, fontname="Trebuchet MS", fontsize=12.5, fontcolor="#1f2328"];
+  edge [color="#57606a", arrowsize=0.8, penwidth=1.4];
+
+  change [label=<
+    <TABLE BORDER="1" COLOR="#8c959f" BGCOLOR="#f6f8fa" CELLBORDER="0" CELLSPACING="4" CELLPADDING="6" STYLE="ROUNDED">
+      <TR><TD ALIGN="LEFT"><B>The example change: the investigation-skills repository publishes release 0.1.41</B></TD></TR>
+      <TR><TD ALIGN="LEFT">Its profile-manager skill gains one line. Your repository has 0.1.40 and an edit of its own.</TD></TR>
+      <TR><TD ALIGN="LEFT" BGCOLOR="#eaeef2"><FONT FACE="Menlo" POINT-SIZE="11.5">skills/profile-manager/references/profile-store.md<BR ALIGN="LEFT"/>+ Confirm before overwriting an existing profile.<BR ALIGN="LEFT"/></FONT></TD></TR>
+    </TABLE>>];
+
+  subgraph cluster_copy {
+    label=<<B>PROBLEM · Without Skill Sync: the folder is copied by hand</B>>;
+    labeljust=l; fontcolor="#8a4b00"; color="#b26f00"; style="rounded,filled"; fillcolor="#fff4dc";
+    penwidth=1.6; margin=12;
+
+    copy_before [label=<
+      <TABLE BORDER="1" COLOR="#b26f00" BGCOLOR="#ffffff" CELLBORDER="0" CELLSPACING="4" CELLPADDING="5" STYLE="ROUNDED" WIDTH="404" HEIGHT="189">
+        <TR><TD ALIGN="LEFT"><B>1 · Before the release</B></TD></TR>
+        <TR><TD ALIGN="LEFT">Someone copied skills/profile-manager/ into your<BR ALIGN="LEFT"/>repository. No file says which release it came from.<BR ALIGN="LEFT"/>A teammate then edited it:<BR ALIGN="LEFT"/></TD></TR>
+        <TR><TD ALIGN="LEFT" BGCOLOR="#eaeef2" WIDTH="392"><FONT FACE="Menlo" POINT-SIZE="11.5">skills/profile-manager/SKILL.md<BR ALIGN="LEFT"/>+ Keep profiles in docs/profiles/.<BR ALIGN="LEFT"/></FONT></TD></TR>
+      </TABLE>>];
+
+    copy_notice [label=<
+      <TABLE BORDER="1" COLOR="#b26f00" BGCOLOR="#ffffff" CELLBORDER="0" CELLSPACING="4" CELLPADDING="5" STYLE="ROUNDED" WIDTH="404" HEIGHT="115">
+        <TR><TD ALIGN="LEFT"><B>2 · Release 0.1.41 is published</B></TD></TR>
+        <TR><TD ALIGN="LEFT">Nothing compares your copy with the source,<BR ALIGN="LEFT"/>so nobody learns that a fix exists.<BR ALIGN="LEFT"/></TD></TR>
+      </TABLE>>];
+
+    copy_update [label=<
+      <TABLE BORDER="1" COLOR="#b26f00" BGCOLOR="#ffffff" CELLBORDER="0" CELLSPACING="4" CELLPADDING="5" STYLE="ROUNDED" WIDTH="404" HEIGHT="189">
+        <TR><TD ALIGN="LEFT"><B>3 · Months later, someone copies the folder again</B></TD></TR>
+        <TR><TD ALIGN="LEFT" BGCOLOR="#eaeef2" WIDTH="392"><FONT FACE="Menlo" POINT-SIZE="11.5">skills/profile-manager/references/profile-store.md<BR ALIGN="LEFT"/>+ Confirm before overwriting an existing profile.<BR ALIGN="LEFT"/> <BR ALIGN="LEFT"/>skills/profile-manager/SKILL.md<BR ALIGN="LEFT"/>- Keep profiles in docs/profiles/.<BR ALIGN="LEFT"/></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">The fix arrives, but the teammate's edit is erased.<BR ALIGN="LEFT"/></TD></TR>
+      </TABLE>>];
+
+    copy_result [label=<
+      <TABLE BORDER="2" COLOR="#b26f00" BGCOLOR="#ffffff" CELLBORDER="0" CELLSPACING="4" CELLPADDING="5" STYLE="ROUNDED" WIDTH="404" HEIGHT="96">
+        <TR><TD ALIGN="LEFT"><FONT COLOR="#8a4b00"><B>Result: problem</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">The fix arrived only because someone remembered.<BR ALIGN="LEFT"/>The local edit is gone, and the copy still has<BR ALIGN="LEFT"/>no record of its release.<BR ALIGN="LEFT"/></TD></TR>
+      </TABLE>>];
+
+    copy_before -> copy_notice -> copy_update -> copy_result [color="#b26f00"];
+  }
+
+  subgraph cluster_carry {
+    label=<<B>SOLUTION · With Skill Sync: the folder is carried with a lock file</B>>;
+    labeljust=l; fontcolor="#0b4f8a"; color="#0072b2"; style="rounded,filled"; fillcolor="#e6f1fa";
+    penwidth=1.6; margin=12;
+
+    carry_before [label=<
+      <TABLE BORDER="1" COLOR="#0072b2" BGCOLOR="#ffffff" CELLBORDER="0" CELLSPACING="4" CELLPADDING="5" STYLE="ROUNDED" WIDTH="404" HEIGHT="189">
+        <TR><TD ALIGN="LEFT"><B>1 · Before the release</B></TD></TR>
+        <TR><TD ALIGN="LEFT">Skill Sync copied skills/profile-manager/ and wrote a<BR ALIGN="LEFT"/>lock file recording release 0.1.40, its commit and<BR ALIGN="LEFT"/>each file's SHA-256. The same edit is declared there:<BR ALIGN="LEFT"/></TD></TR>
+        <TR><TD ALIGN="LEFT" BGCOLOR="#eaeef2" WIDTH="392"><FONT FACE="Menlo" POINT-SIZE="11.5">skills/profile-manager/SKILL.md<BR ALIGN="LEFT"/>+ Keep profiles in docs/profiles/.<BR ALIGN="LEFT"/> <BR ALIGN="LEFT"/>policy/skill-sync/investigation-skills.json<BR ALIGN="LEFT"/>+ {&quot;path&quot;: &quot;skills/profile-manager/SKILL.md&quot;,<BR ALIGN="LEFT"/>+  &quot;reason&quot;: &quot;Profiles live in docs/profiles/&quot;}<BR ALIGN="LEFT"/></FONT></TD></TR>
+      </TABLE>>];
+
+    carry_notice [label=<
+      <TABLE BORDER="1" COLOR="#0072b2" BGCOLOR="#ffffff" CELLBORDER="0" CELLSPACING="4" CELLPADDING="5" STYLE="ROUNDED" WIDTH="404" HEIGHT="115">
+        <TR><TD ALIGN="LEFT"><B>2 · Release 0.1.41 is published</B></TD></TR>
+        <TR><TD ALIGN="LEFT">Skill Sync's <FONT FACE="Menlo" POINT-SIZE="11.5">check</FONT> command compares the copy with<BR ALIGN="LEFT"/>its lock file and the latest release:<BR ALIGN="LEFT"/></TD></TR>
+        <TR><TD ALIGN="LEFT" BGCOLOR="#eaeef2" WIDTH="392"><FONT FACE="Menlo" POINT-SIZE="11.5">&quot;status&quot;: &quot;update-available&quot;,<BR ALIGN="LEFT"/>&quot;current&quot;: &quot;0.1.40&quot;, &quot;latest&quot;: &quot;0.1.41&quot;<BR ALIGN="LEFT"/></FONT></TD></TR>
+      </TABLE>>];
+
+    carry_update [label=<
+      <TABLE BORDER="1" COLOR="#0072b2" BGCOLOR="#ffffff" CELLBORDER="0" CELLSPACING="4" CELLPADDING="5" STYLE="ROUNDED" WIDTH="404" HEIGHT="189">
+        <TR><TD ALIGN="LEFT"><B>3 · Skill Sync verifies, previews, then applies 0.1.41</B></TD></TR>
+        <TR><TD ALIGN="LEFT" BGCOLOR="#eaeef2" WIDTH="392"><FONT FACE="Menlo" POINT-SIZE="11.5">skills/profile-manager/references/profile-store.md<BR ALIGN="LEFT"/>+ Confirm before overwriting an existing profile.<BR ALIGN="LEFT"/> <BR ALIGN="LEFT"/>policy/skill-sync/investigation-skills.json<BR ALIGN="LEFT"/>- &quot;version&quot;: &quot;0.1.40&quot;,<BR ALIGN="LEFT"/>+ &quot;version&quot;: &quot;0.1.41&quot;,<BR ALIGN="LEFT"/></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">The commit and SHA-256 lines change too. The<BR ALIGN="LEFT"/>declared edit is kept. Nothing is committed: the<BR ALIGN="LEFT"/>change goes through your own pull request.<BR ALIGN="LEFT"/></TD></TR>
+      </TABLE>>];
+
+    carry_result [label=<
+      <TABLE BORDER="2" COLOR="#0072b2" BGCOLOR="#ffffff" CELLBORDER="0" CELLSPACING="4" CELLPADDING="5" STYLE="ROUNDED" WIDTH="404" HEIGHT="96">
+        <TR><TD ALIGN="LEFT"><FONT COLOR="#0b4f8a"><B>Result: solution</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">The fix arrived because <FONT FACE="Menlo" POINT-SIZE="11.5">check</FONT> reported it.<BR ALIGN="LEFT"/>The local edit survived, and the lock file says<BR ALIGN="LEFT"/>exactly which release you carry.<BR ALIGN="LEFT"/></TD></TR>
+      </TABLE>>];
+
+    carry_before -> carry_notice -> carry_update -> carry_result [color="#0072b2"];
+  }
+
+  change -> copy_before [style=invis];
+  change -> carry_before [style=invis];
+  { rank=same; copy_before; carry_before; }
+  { rank=same; copy_notice; carry_notice; }
+  { rank=same; copy_update; carry_update; }
+  { rank=same; copy_result; carry_result; }
+}

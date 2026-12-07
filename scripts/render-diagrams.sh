@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Render each README diagram with fixed light and dark palettes and an adaptive SVG.
+# Render each README diagram in light and dark palettes, plus an adaptive SVG.
 # Modeled on investigation-skills/scripts/render-workflow-diagram.sh.
 set -euo pipefail
 
@@ -13,25 +13,44 @@ refuse_symlink() {
   [[ ! -L "$1" ]] || { printf 'Refusing symlink: %s\n' "${1#"$repository_root/"}" >&2; exit 1; }
 }
 
-for name in skill-sync-overview carried-skills-flow; do
+# Each source is written in the light palette. The dark rendition swaps every light colour for
+# its counterpart below, so both renditions share one layout. Amber marks the problem and blue
+# the solution: a pair that stays distinct under common colour-vision deficiencies.
+dark_palette='{
+  "#ffffff": "#0d1117", "#1f2328": "#e6edf3", "#57606a": "#9198a1",
+  "#8c959f": "#6e7681", "#f6f8fa": "#161b22", "#eaeef2": "#262c36",
+  "#b26f00": "#e69f00", "#8a4b00": "#f2b84b", "#fff4dc": "#2b2111",
+  "#0072b2": "#56b4e9", "#0b4f8a": "#8cc8f0", "#e6f1fa": "#0f2537"
+}'
+
+themed_source() {
+  python3 - "$1" "$2" "$dark_palette" <<'PY'
+import json
+import re
+import sys
+
+source = open(sys.argv[1], encoding="utf-8").read()
+if sys.argv[2] == "dark":
+    palette = json.loads(sys.argv[3])
+    colour = re.compile(r"#[0-9A-Fa-f]{6}\b")
+    unknown = sorted({match.lower() for match in colour.findall(source)} - set(palette))
+    if unknown:
+        raise SystemExit("No dark colour for: " + ", ".join(unknown))
+    source = colour.sub(lambda match: palette[match.group(0).lower()], source)
+sys.stdout.write(source)
+PY
+}
+
+for name in one-update-two-paths; do
   source_path="$diagrams/DIAGRAM-$name.dot"
   refuse_symlink "$source_path"
   test -f "$source_path" || { printf 'Missing diagram source: %s\n' "$source_path" >&2; exit 1; }
 
   for theme in light dark; do
-    if [[ "$theme" == light ]]; then
-      palette=(-Gbgcolor='#ffffff' -Gfontcolor='#0f172a' -Gfillcolor='#fffde7' -Gcolor='#aaaa33'
-        -Nfontcolor='#0f172a' -Nfillcolor='#ECECFF' -Ncolor='#9370DB'
-        -Ecolor='#64748b' -Efontcolor='#075985')
-    else
-      palette=(-Gbgcolor='#0f172a' -Gfontcolor='#f1f5f9' -Gfillcolor='#374151' -Gcolor='#9ca3af'
-        -Nfontcolor='#f1f5f9' -Nfillcolor='#1e293b' -Ncolor='#a5b4fc'
-        -Ecolor='#94a3b8' -Efontcolor='#a5f3fc')
-    fi
     for format in svg png; do
       output_path="$diagrams/DIAGRAM-$name-$theme.$format"
       refuse_symlink "$output_path"
-      dot -Gdpi=144 "${palette[@]}" -T"$format" -o "$output_path" "$source_path"
+      themed_source "$source_path" "$theme" | dot -Gdpi=144 -T"$format" -o "$output_path"
       printf 'Rendered %s\n' "${output_path#"$repository_root/"}"
     done
   done
