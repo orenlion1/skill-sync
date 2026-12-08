@@ -173,7 +173,12 @@ class SyncTests(unittest.TestCase):
         self.run_cli('adopt', *options, bind=False, publisher=publisher, env=self.github_environment(responses))
 
     def test_skill_ownership_release_requires_both_tag_runs(self):
-        repository = 'orenlion1/skill-ownership'
+        self.assert_official_publisher_runs('orenlion1/skill-ownership')
+
+    def test_workflow_skills_release_requires_both_tag_runs(self):
+        self.assert_official_publisher_runs('orenlion1/workflow-skills')
+
+    def assert_official_publisher_runs(self, repository):
         publisher = 'https://github.com/' + repository
         commit = git(self.source, 'rev-parse', '1.0.0^{commit}')
         responses = self.github_responses(repository, '1.0.0')

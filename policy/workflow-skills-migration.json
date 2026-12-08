@@ -1,0 +1,26 @@
+{
+  "schema": "workflow-skills-migration/v1",
+  "source": "https://github.com/orenlion1/workflow-skills",
+  "version": "0.1.0",
+  "commit": "3d2b8f6835bd99c92f366855f7e6833534e70f9f",
+  "packages": [
+    "release-it"
+  ],
+  "previous_locks": [
+    {
+      "lock": "policy/skill-sync/investigation-skills.json",
+      "upstream": "https://github.com/orenlion1/investigation-skills",
+      "version": "0.1.39",
+      "commit": "710cdab2cac0e2e4466b956b04d7c414bd44b853",
+      "packages": [
+        "release-it"
+      ],
+      "local_adaptations": []
+    }
+  ],
+  "previous_head": "bf2d3721eb3b5b1bf6e3fb2441f16c55094aeed2",
+  "changed_runtime_files": [],
+  "host_workflows": null,
+  "local_adaptations": [],
+  "backup": "Original bytes remain recoverable in Git history."
+}
