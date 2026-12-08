@@ -154,18 +154,18 @@ own licenses and access rules.
 
 ## Sync all registered repositories
 
-The reviewed `fleet.json` lists eleven GitHub consumers of Workflow Skills. Use the installed
-Skill Sync CLI to check them together, save an exact-release plan and apply it after review.
+Keep the reviewed repository inventory with its owning catalog or in private host configuration.
+Use the installed Skill Sync CLI to check its receivers together, save an exact-release plan and apply it after review.
 See [fleet operations](skills/skill-sync/references/fleet.md). Each receiver keeps its own
 selected subset and required delivery checks. There is no automatic commit or merge.
 
 ```sh
-python3 skills/skill-sync/scripts/skill_sync.py fleet check --inventory fleet.json --workspace /path/to/checkouts
-python3 skills/skill-sync/scripts/skill_sync.py fleet plan --inventory fleet.json --workspace /path/to/checkouts > /private/reviewed-plan.json
-python3 skills/skill-sync/scripts/skill_sync.py fleet apply --inventory fleet.json --workspace /path/to/checkouts --plan /private/reviewed-plan.json --apply --run-checks
+python3 skills/skill-sync/scripts/skill_sync.py fleet check --inventory /private/fleet.json --workspace /path/to/checkouts
+python3 skills/skill-sync/scripts/skill_sync.py fleet plan --inventory /private/fleet.json --workspace /path/to/checkouts > /private/reviewed-plan.json
+python3 skills/skill-sync/scripts/skill_sync.py fleet apply --inventory /private/fleet.json --workspace /path/to/checkouts --plan /private/reviewed-plan.json --apply --run-checks
 ```
 
-`scripts/check-fleet.sh` runs read-only freshness discovery in fresh temporary clones using
+`scripts/check-fleet.sh /private/fleet.json` runs read-only freshness discovery in fresh temporary clones using
 the workstation's existing GitHub CLI login. It is suitable for a user-scoped daily scheduler;
 it does not copy credentials to GitHub Actions or apply updates. Exit 3 means updates exist,
 4 means drift and 1 means a source or receiver could not be verified.
