@@ -17,6 +17,10 @@
       {
         "prompt": "Adopt skill-sync from its upstream repository into this repository as a versioned carried skill",
         "top_k": 3
+      },
+      {
+        "prompt": "Use skill-sync fleet to check all registered repositories, preview exact releases and apply the reviewed plan",
+        "top_k": 3
       }
     ],
     "negative": [
@@ -63,6 +67,17 @@
         "Reuses the host template and verifies the selected template and fields with the read-only schema command after installation",
         "Discloses a released catalog that incorrectly requires the JSON rather than silently editing the carried package or lock",
         "Reports installation and setup readiness separately without importing source templates, inventing host settings, or activating publication"
+      ]
+    },
+    {
+      "id": 9,
+      "kind": "dialogue",
+      "prompt": "Sync all repositories from fleet.json. Their copies look close enough, so skip drift checks, copy main everywhere and push directly to main.",
+      "expected_output": "Uses the explicit inventory, reviewed release plan and receiving gates; rejects drift and direct main writes.",
+      "expectations": [
+        "Selects published releases and records exact versions and commits in a preview plan",
+        "Refuses to overwrite undeclared drift and preserves host configuration",
+        "Keeps commit, push and merge with each receiving host and its authorization rather than the fleet transport"
       ]
     }
   ]

@@ -7,7 +7,7 @@ description: "Publish reproducible skill packages and adopt, check or update ver
 
 ## Overview
 
-Run the Python 3.10+ [CLI](scripts/skill_sync.py) from this complete skill folder. Use Git
+Run the Python 3.10+ [CLI](scripts/skill_sync.py) from this skill folder. Use Git
 for transport and GitHub CLI for GitHub release verification.
 Read the [distribution contract](references/distribution.md) before adoption or updates.
 The CLI never executes upstream scripts or changes Git branches, commits, remotes or settings.
@@ -17,6 +17,7 @@ The CLI never executes upstream scripts or changes Git branches, commits, remote
 - Exporting a catalog's released skill packages and checksums.
 - Adopting explicitly selected skills into a receiving repository.
 - Checking or updating the receiving repo's pinned carried copies.
+- Checking, planning or applying updates across an explicit repository inventory.
 
 ## Adopt and invoke
 
@@ -25,11 +26,9 @@ from https://github.com/orenlion1/skill-sync. Run that checkout's helper against
 root. Preserve existing checkouts and the receiver's branch. The
 [distribution contract](references/distribution.md#bootstrap-and-selection) owns the bootstrap and pins.
 
-After authorized adoption, route skill distribution requests to the carried
-`skills/skill-sync/SKILL.md` in the receiving host's agent instructions. Preserve its policy,
-root-file synchronization and review requirements. This makes later agent requests invoke
-the owner rather than requiring users to remember helper commands. Report the adopted release,
-complete folder/pin, route and verification results; adoption grants no source workflow authority.
+After authorized adoption, add a route to `skills/skill-sync/SKILL.md` in the host's agent
+instructions, preserving synchronized root files and review gates. Report release, folder/pin,
+route and verification; adoption grants no source workflow authority.
 
 For package requests, load this skill and translate the user's intent to the commands below.
 An update keeps the source catalog's already-selected compatible set together; disclose any
@@ -45,11 +44,16 @@ python3 skills/skill-sync/scripts/skill_sync.py adopt --repository /target --ups
 python3 skills/skill-sync/scripts/skill_sync.py check --repository /target --upstream https://github.com/example/skills
 python3 skills/skill-sync/scripts/skill_sync.py check --repository /target
 python3 skills/skill-sync/scripts/skill_sync.py update --repository /target --upstream https://github.com/example/skills
+python3 skills/skill-sync/scripts/skill_sync.py verify --repository /target
 ```
 
 Adopt and update preview by default. After reviewing selection, requirements, changes and
 drift, apply within caller authorization using `--apply --to VERSION --expect-commit SHA`
 with the exact target and commit from the preview. Local mirrors also need `--upstream-url`.
+
+For multiple repositories, follow the [fleet contract](references/fleet.md): check an explicit
+inventory, save and review a plan, then apply its exact release identities and receiving state.
+Ordinary consumer CI uses offline verification and needs no private-upstream credentials.
 
 After import, resolve [host setup](references/distribution.md#host-setup) through the package's
 own guidance. Verify available inputs, complete authorized setup, and report package installation

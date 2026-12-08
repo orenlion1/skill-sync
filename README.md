@@ -64,7 +64,7 @@ reports a newer release, the next update starts again at step 2.
 | **Your gates decide** | Updates arrive as an ordinary working-tree change through your own pull request checks, review and release. |
 | **Released sets stay together** | An update moves a catalog's selected compatible set as one. |
 
-This repository carries its own dependencies the same way: `release-it` from investigation-skills
+This repository carries its own dependencies the same way: `release-it` from workflow-skills
 through `policy/skill-sync/investigation-skills.json`, and `skill-ownership` through
 `policy/skill-sync/skill-ownership.json`.
 
@@ -100,7 +100,7 @@ release catalog. **Profile Manager is the example below**; replace its name and 
 to import another compatible skill.
 
 ```text
-Use skill-sync to adopt profile-manager from https://github.com/orenlion1/investigation-skills into this repository. Show the package and host-input preview before applying it. Use this repository's own Resources template; do not import investigation-specific templates, policies, workflows, diagrams, or generated artifacts. Do not commit the changes.
+Use skill-sync to adopt profile-manager from https://github.com/orenlion1/workflow-skills into this repository. Show the package and host-input preview before applying it. Use this repository's own Resources template; do not import investigation-specific templates, policies, workflows, diagrams, or generated artifacts. Do not commit the changes.
 ```
 
 The agent uses the installed Skill Sync to import and pin Profile Manager. Name multiple
@@ -151,3 +151,21 @@ the private scan runs in CI, so no local fingerprint file is needed. Workflows u
 Actions and read-only default tokens. Report vulnerabilities through [SECURITY.md](SECURITY.md).
 Skill Sync is distributed through GitHub source releases; external source catalogs keep their
 own licenses and access rules.
+
+## Sync all registered repositories
+
+The reviewed `fleet.json` lists eleven GitHub consumers of Workflow Skills. Use the installed
+Skill Sync CLI to check them together, save an exact-release plan and apply it after review.
+See [fleet operations](skills/skill-sync/references/fleet.md). Each receiver keeps its own
+selected subset and required delivery checks. There is no automatic commit or merge.
+
+```sh
+python3 skills/skill-sync/scripts/skill_sync.py fleet check --inventory fleet.json --workspace /path/to/checkouts
+python3 skills/skill-sync/scripts/skill_sync.py fleet plan --inventory fleet.json --workspace /path/to/checkouts > /private/reviewed-plan.json
+python3 skills/skill-sync/scripts/skill_sync.py fleet apply --inventory fleet.json --workspace /path/to/checkouts --plan /private/reviewed-plan.json --apply --run-checks
+```
+
+`scripts/check-fleet.sh` runs read-only freshness discovery in fresh temporary clones using
+the workstation's existing GitHub CLI login. It is suitable for a user-scoped daily scheduler;
+it does not copy credentials to GitHub Actions or apply updates. Exit 3 means updates exist,
+4 means drift and 1 means a source or receiver could not be verified.

@@ -256,9 +256,39 @@ def check_all(args):
     return {'catalogs': results}, code
 
 
+def verify_local(repository):
+    """Use the same offline validator as hosts carrying only the standalone helper."""
+    import verify
+    root = Path(repository).absolute()
+    try:
+        verify.verify(root)
+    except verify.DriftError as error:
+        return {'catalogs': [{'catalog': error.catalog, 'status': 'drift', 'drift': error.paths}],
+                'verification': 'offline-files-only'}, 4
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        return {'catalogs': [{'status': 'error', 'error': str(error)}],
+                'verification': 'offline-files-only'}, 1
+    results = []
+    for path in sorted((root / 'policy/skill-sync').glob('*.json')):
+        lock = loads(path.read_bytes())
+        results.append({'catalog': lock['catalog'], 'status': 'verified', 'drift': [],
+                        'local_adaptations': lock['local_adaptations']})
+    return {'catalogs': results, 'verification': 'offline-files-only'}, 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
+    verify = commands.add_parser('verify', help='verify every carried lock offline')
+    verify.add_argument('--repository', required=True)
+    fleet = commands.add_parser('fleet', help='check, plan or apply an explicit repository inventory')
+    fleet.add_argument('action', choices=('check', 'plan', 'apply'))
+    fleet.add_argument('--inventory', required=True)
+    fleet.add_argument('--workspace', required=True)
+    fleet.add_argument('--plan')
+    fleet.add_argument('--apply', action='store_true')
+    fleet.add_argument('--run-checks', action='store_true')
+    fleet.add_argument('--clone-missing', action='store_true')
     for command in ('validate', 'export'):
         sub = commands.add_parser(command)
         sub.add_argument('--source', default='.')
@@ -276,7 +306,12 @@ def main():
         sub.add_argument('--apply', action='store_true')
     args = parser.parse_args()
     try:
-        if args.command == 'validate':
+        if args.command == 'fleet':
+            import fleet
+            result, code = fleet.run(args, sys.modules[__name__])
+        elif args.command == 'verify':
+            result, code = verify_local(args.repository)
+        elif args.command == 'validate':
             manifest = snapshot(read_tree(args.source))
             result, code = {'catalog': manifest['id'], 'packages': sorted(manifest['packages'])}, 0
         elif args.command == 'export':

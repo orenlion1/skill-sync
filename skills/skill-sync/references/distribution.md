@@ -77,7 +77,7 @@ with a published, non-draft, non-prerelease GitHub Release by default. GitHub's 
 Git tag APIs establish publisher identity and the peeled commit. The Git transport must return
 the same commit. The official Skill Sync publisher also requires a successful Verify Release
 push run for that exact tag and commit, and the official Skill Ownership publisher requires
-successful Verify Release and Security push runs for it. An unavailable check blocks the operation.
+successful Verify Release and Security push runs for it. The official Workflow Skills publisher also requires both exact-tag workflows. An unavailable check blocks the operation.
 
 For a non-GitHub publisher, obtain a version and full commit SHA through a trusted channel
 independently of the transport, then supply `--to VERSION --expect-commit SHA` even for preview.

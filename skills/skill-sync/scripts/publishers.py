@@ -11,7 +11,8 @@ GITHUB = 'https://github.com/'
 GITHUB_REPO = re.compile(r'[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+')
 # Tag-triggered runs that must succeed on the exact release commit before adoption.
 VERIFY_RELEASE = {'orenlion1/skill-sync': ('release.yml',),
-                  'orenlion1/skill-ownership': ('release.yml', 'security.yml')}
+                  'orenlion1/skill-ownership': ('release.yml', 'security.yml'),
+                  'orenlion1/workflow-skills': ('release.yml', 'security.yml')}
 
 
 def canonical_url(value):
