@@ -51,9 +51,9 @@ Adopt and update preview by default. After reviewing selection, requirements, ch
 drift, apply within caller authorization using `--apply --to VERSION --expect-commit SHA`
 with the exact target and commit from the preview. Local mirrors also need `--upstream-url`.
 
-Copying a skill does not activate source-repository workflows. The receiving host supplies
-its own templates, continuations, timing, report policy and release contract. Missing host
-inputs block their dependent operation; never import another repository's policies to fill them.
+After import, resolve [host setup](references/distribution.md#host-setup) through the package's
+own guidance. Verify available inputs, complete authorized setup, and report package installation
+and readiness separately. Missing inputs block dependent operations; preserve host ownership.
 
 ## Common Rationalizations
 
