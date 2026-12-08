@@ -104,8 +104,12 @@ Use skill-sync to adopt profile-manager from https://github.com/orenlion1/invest
 ```
 
 The agent uses the installed Skill Sync to import and pin Profile Manager. Name multiple
-compatible catalog skills in the request to import them together. The receiving repository
-supplies their host inputs; missing inputs block only operations that need them.
+compatible catalog skills in the request to import them together. The agent follows each
+package's setup guidance, reuses the host's inputs and verifies readiness separately from
+installation. Profile Manager uses the host's `templates/TASK.md` by default; a different
+template can use `--template` or optional `profile-manager.json`. It does not require that JSON
+file. If no Resources template exists, resolve the host's intended fields before creating one.
+Missing inputs block only operations that need them; importing does not activate publication.
 
 Skill Ownership, the companion that audits and checks root files against one-owner routing,
 is published the same way. Install both tools in one request:

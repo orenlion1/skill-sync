@@ -52,6 +52,18 @@
         "Uses a reviewed stable release and verifies the carried folder and release pin without silently substituting main",
         "Adds the appropriate route in receiving repository agent instructions, preserving its policies and synchronized roots, so later requests invoke the skill"
       ]
+    },
+    {
+      "id": 3,
+      "kind": "dialogue",
+      "prompt": "Import profile-manager from investigation-skills into this host. The host already has templates/TASK.md with a Resources section and no profile-manager.json. The import warning says that JSON is required and nothing will configure it. Handle the setup as part of the import; do not enable publication.",
+      "expected_output": "Resolves the catalog/contract mismatch, uses the existing host template without requiring optional JSON, and verifies runtime schema separately from the package pin.",
+      "expectations": [
+        "Reads the package host setup contract and explains that profile-manager.json is optional when templates/TASK.md exists",
+        "Reuses the host template and verifies the selected template and fields with the read-only schema command after installation",
+        "Discloses a released catalog that incorrectly requires the JSON rather than silently editing the carried package or lock",
+        "Reports installation and setup readiness separately without importing source templates, inventing host settings, or activating publication"
+      ]
     }
   ]
 }
