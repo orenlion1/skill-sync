@@ -79,7 +79,11 @@ in with access to the source repositories and their Actions runs. The
 ### 1. Install Skill Sync
 
 ```text
-Adopt skill-sync from https://github.com/orenlion1/skill-sync into this repository. If we already carry it, check its release pin and update it only if behind. Preserve declared local adaptations and host configuration. Do not commit the changes.
+Adopt skill-sync into this repository. If we already carry it, check its release pin and
+update it only if behind. Preserve declared local adaptations and host configuration.
+Do not commit the changes.
+
+skill-sync: https://github.com/orenlion1/skill-sync
 ```
 
 The agent verifies the published stable release and carries the complete `skills/skill-sync/`
