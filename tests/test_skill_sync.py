@@ -268,6 +268,31 @@ class SyncTests(unittest.TestCase):
             self.assertEqual((self.target / name).read_text(), 'keep exact bytes\n')
         self.run_cli('check')
 
+    def test_on_demand_refresh_stays_local_and_uses_the_reviewed_release(self):
+        self.adopt('--apply')
+        git(self.target, 'add', '.')
+        git(self.target, 'commit', '-m', 'Baseline')
+        baseline = git(self.target, 'rev-parse', 'HEAD')
+        self.write('skills/support/guide.md', 'Reviewed')
+        self.release('1.1.0')
+        check = self.run_cli('check', code=3)
+        binding = ('--to', check['target'], '--expect-commit', check['commit'])
+        preview = self.run_cli('update', *binding, bind=False)
+        self.assertEqual(preview, check)
+        self.assertEqual(git(self.target, 'status', '--porcelain'), '')
+
+        # A newer release between preview and apply must not change the selection.
+        self.write('skills/support/guide.md', 'Later')
+        self.release('1.2.0')
+        self.run_cli('update', *binding, '--apply', bind=False)
+        self.assertEqual((self.target / 'skills/support/guide.md').read_text(), 'Reviewed')
+        self.assertEqual(json.loads(self.lock().read_text())['commit'], check['commit'])
+        self.assertEqual(git(self.target, 'rev-parse', 'HEAD'), baseline)
+        self.assertEqual(git(self.target, 'diff', '--cached', '--name-only'), '')
+        subprocess.run([sys.executable, str(CLI), 'verify', '--repository', str(self.target)],
+                       check=True, capture_output=True)
+        self.assertEqual(self.run_cli('check', code=3)['target'], '1.2.0')
+
     def test_unrelated_release_does_not_change_lock(self):
         self.adopt('--apply')
         before = self.lock().read_bytes()

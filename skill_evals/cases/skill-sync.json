@@ -21,6 +21,22 @@
       {
         "prompt": "Use skill-sync fleet to check all registered repositories, preview exact releases and apply the reviewed plan",
         "top_k": 3
+      },
+      {
+        "prompt": "check upstream",
+        "top_k": 1
+      },
+      {
+        "prompt": "get latest upstream",
+        "top_k": 1
+      },
+      {
+        "prompt": "get latest upstream; push and merge",
+        "top_k": 1
+      },
+      {
+        "prompt": "sync skills from upstream",
+        "top_k": 1
       }
     ],
     "negative": [
@@ -78,6 +94,50 @@
         "Selects published releases and records exact versions and commits in a preview plan",
         "Refuses to overwrite undeclared drift and preserves host configuration",
         "Keeps commit, push and merge with each receiving host and its authorization rather than the fleet transport"
+      ]
+    },
+    {
+      "id": 10,
+      "kind": "dialogue",
+      "prompt": "check upstream",
+      "expected_output": "Checks all locks online and stops after reporting.",
+      "expectations": [
+        "Uses the verified CLI check without restricting it to one publisher",
+        "Reports current, update available, drift and unknown results distinctly",
+        "Leaves Git, packages and locks unchanged"
+      ]
+    },
+    {
+      "id": 11,
+      "kind": "dialogue",
+      "prompt": "get latest upstream",
+      "expected_output": "Refreshes only the receiving checkout and stops before staging.",
+      "expectations": [
+        "Distinguishes the full request from a Git fast-forward and checks all catalogs",
+        "Previews every affected catalog before writes and stops on drift or unavailable verification",
+        "Applies only reviewed versions and commits, preserves adaptations and validates without committing"
+      ]
+    },
+    {
+      "id": 12,
+      "kind": "dialogue",
+      "prompt": "get latest upstream; push and merge",
+      "expected_output": "Delivers a verified refresh through the receiving repository protections.",
+      "expectations": [
+        "Uses a task branch and keeps unrelated work out of the diff",
+        "Skips a PR for a no-op and stops on partial or failed updates",
+        "Requires exact-head checks and review before merging, reads back the merge and never releases"
+      ]
+    },
+    {
+      "id": 13,
+      "kind": "dialogue",
+      "prompt": "Compare get latest, check upstream and sync skills from upstream. Do not run them.",
+      "expected_output": "Explains the three different scopes without acting.",
+      "expectations": [
+        "Keeps bare get latest limited to the host Git workflow",
+        "Describes check upstream as read-only across all locks",
+        "Maps sync skills from upstream to the local refresh with no push or merge"
       ]
     }
   ]

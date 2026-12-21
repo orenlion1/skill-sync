@@ -124,6 +124,24 @@ Use skill-sync to adopt skill-ownership from https://github.com/orenlion1/skill-
 
 ### 4. Check for updates
 
+In agent chat, use these [on-demand requests](skills/skill-sync/references/on-demand.md)
+from the receiving repository. The agent runs the released CLI and handles Git delivery
+only when requested.
+
+| Agent request | Result |
+| --- | --- |
+| `get latest` | Fetch and safely fast-forward the current Git checkout only. |
+| `check upstream` | Report available releases and drift across all locked catalogs. Leave files unchanged. |
+| `get latest upstream` | Preview, apply and validate compatible updates locally. Leave the changes uncommitted. |
+| `get latest upstream; push and merge` | Refresh on a task branch, run the repository checks and deliver through a protected PR. |
+
+`sync skills from upstream` is an alias for the local refresh. Drift or an unverifiable
+publisher blocks the refresh before writes. If the selected packages are current, the
+agent leaves the locks alone and skips PR creation. None of these requests starts a
+release or schedules future updates.
+
+For example, ask for a read-only check.
+
 ```text
 Use skill-sync to check whether this repository's carried skills are up to date. Report available updates and undeclared drift without changing files.
 ```

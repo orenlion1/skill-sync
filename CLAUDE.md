@@ -6,8 +6,8 @@ This document routes requests to their owners. Each owner holds its workflow, gu
 
 | Request | Owner |
 | --- | --- |
-| Publish packages, adopt, check or update carried skills | [Skill Sync](skills/skill-sync/SKILL.md) |
-| Ownership audits, carried ownership updates and quality gate | [Skill Ownership](skills/skill-ownership/SKILL.md) |
+| Publish packages, adopt, check or update carried skills, including `check upstream`, `get latest upstream`, `sync skills from upstream` and `get latest upstream; push and merge` | [Skill Sync](skills/skill-sync/SKILL.md) |
+| Ownership audits and quality gate | [Skill Ownership](skills/skill-ownership/SKILL.md) |
 | Repository releases | [Release It](skills/release-it/SKILL.md) |
 
 ## Required Dependencies
