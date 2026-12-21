@@ -1,6 +1,6 @@
 ---
 name: skill-sync
-description: "Publish reproducible skill packages and adopt, check or update versioned carried copies from released catalogs. Use when installing selected skills into a repository, checking package freshness or drift, or updating carried skills and their release pins."
+description: "Publish reproducible skill packages and adopt, check or update versioned carried copies from released catalogs. Use when installing selected skills, checking package freshness or drift, updating release pins, or asked to check upstream, get latest upstream or sync skills from upstream."
 ---
 
 # Skill Sync
@@ -14,10 +14,9 @@ The CLI never executes upstream scripts or changes Git branches, commits, remote
 
 ## When to Use
 
-- Exporting a catalog's released skill packages and checksums.
-- Adopting explicitly selected skills into a receiving repository.
-- Checking or updating the receiving repo's pinned carried copies.
-- Checking, planning or applying updates across an explicit repository inventory.
+For `check upstream`, `get latest upstream`, `sync skills from upstream` or
+`get latest upstream; push and merge`, follow [on-demand refresh](references/on-demand.md).
+Bare `get latest` stays with Git. Also use this skill for export, adoption and fleet updates.
 
 ## Adopt and invoke
 
@@ -30,10 +29,8 @@ After authorized adoption, add a route to `skills/skill-sync/SKILL.md` in the ho
 instructions, preserving synchronized root files and review gates. Report release, folder/pin,
 route and verification; adoption grants no source workflow authority.
 
-For package requests, load this skill and translate the user's intent to the commands below.
-An update keeps the source catalog's already-selected compatible set together; disclose any
-additional selected packages it updates. Never imply a single-package update when the helper
-updates a selected set.
+An update keeps a catalog's selected compatible set together. Disclose every affected
+package, even for a request naming just one.
 
 ## Commands
 
