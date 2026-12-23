@@ -2,6 +2,8 @@
 # Scan committed history, including deleted secrets, without exposing matched values.
 set -euo pipefail
 umask 077
+export GIT_NO_REPLACE_OBJECTS=1
+unset DISCLOSURE_PRIVATE_FINGERPRINTS GITLEAKS_CONFIG GITLEAKS_CONFIG_TOML
 
 if [ "$#" -gt 1 ]; then
   echo 'Usage: bash scripts/scan-secrets.sh [repository]' >&2
@@ -10,7 +12,10 @@ fi
 
 repository="${1:-.}"
 scanner="${GITLEAKS_BIN:-gitleaks}"
-"$scanner" version > /dev/null
+if [ "$("$scanner" version 2>/dev/null)" != 8.30.1 ]; then
+  echo 'Secret scan requires Gitleaks 8.30.1.' >&2
+  exit 2
+fi
 git -C "$repository" rev-parse --git-dir > /dev/null
 if [ "$(git -C "$repository" rev-parse --is-shallow-repository)" != false ]; then
   echo 'Secret scan requires complete history; fetch with depth 0.' >&2
