@@ -15,7 +15,7 @@ from urllib.parse import unquote, unquote_plus, urlsplit
 
 DEFAULT_POLICY = Path(__file__).resolve().parents[1] / 'security/disclosure-policy.json'
 MAX_BYTES = 2 * 1024 * 1024
-PRIVATE_ROOTS = {'docs', 'logs', 'outputs', 'inputs', '.codegraph', '.venv', '.aws', '.ssh'}
+PRIVATE_ROOTS = {'docs', 'logs', 'outputs', 'inputs', '.codegraph', '.venv', '.aws', '.ssh', '.codegraph-cache'}
 EMAIL = re.compile(r'(?<![\w.+%-])[\w.+%-]+@([\w.-]+\.[A-Za-z]{2,})\b', re.ASCII)
 URL = re.compile(r'https?://[^\s<>"\x27`]+', re.I)
 ACCOUNT = re.compile(r'(?<![\w])\d{12}(?![\w])')
@@ -164,9 +164,9 @@ class Scanner:
         # worktree, which made `rev-list --all HEAD` fail there. Scan the repository that was
         # actually requested.
         environment = {key: value for key, value in os.environ.items()
-                       if key not in ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE',
+                       if key not in (PRIVATE_FINGERPRINTS, 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE',
                                       'GIT_OBJECT_DIRECTORY', 'GIT_COMMON_DIR')}
-        return subprocess.check_output(['git', '-C', str(self.repository), *args],
+        return subprocess.check_output(['git', '--no-replace-objects', '-C', str(self.repository), *args],
                                        input=input, stderr=subprocess.DEVNULL,
                                        env=environment)
 
@@ -208,7 +208,9 @@ class Scanner:
         parts = PurePosixPath(path).parts
         lowered = [p.casefold() for p in parts]
         if (not parts or lowered[0] in PRIVATE_ROOTS or '__pycache__' in lowered
-                or any(p == '.env' or p.startswith('.env.') and p != '.env.example'
+                or any(p in {'.env', '.settings', '.secrets', 'private-fingerprints.json'}
+                       or p.startswith(('.env.', '.settings.', '.secrets.'))
+                       and p not in {'.env.example', '.settings.example'}
                        or p.endswith(('.pem', '.key', '.p12', '.pfx', '.pyc', '.pyo', '.bundle'))
                        for p in lowered)):
             self.report('private-path', path)
@@ -247,6 +249,8 @@ class Scanner:
                     self.content(oid)
             for ref in self.git('for-each-ref', '--format=%(objectname) %(objecttype) %(refname)').decode().splitlines():
                 oid, kind, name = ref.split(' ', 2)
+                if name.startswith('refs/replace/'):
+                    self.report('replacement-ref', oid)
                 for rule in content_rules(name, self.policy):
                     self.report(rule, oid)
                 if kind == 'tag':
