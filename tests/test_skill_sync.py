@@ -310,12 +310,16 @@ class SyncTests(unittest.TestCase):
         (self.target / 'AGENTS.md').write_text('Route to Profile Manager in skills/profile-manager/SKILL.md\n')
         (self.target / 'README.md').write_text('Unrelated\n')
         (self.target / 'profile-manager.json').write_text('{}\n')
+        for link in ('.claude/skills/profile-manager', '.agents/settings'):
+            (self.target / link).parent.mkdir(parents=True, exist_ok=True)
+            (self.target / link).symlink_to(os.path.relpath(self.target / 'skills/profile-manager', (self.target / link).parent))
         git(self.target, 'add', '.')
         self.rename_package({'profile-manager': 'config-manager'})
         self.release('1.1.0')
         check = self.run_cli('check', code=3)
         self.assertEqual(check['renamed'], {'profile-manager': 'config-manager'})
-        self.assertEqual(check['host_references'], ['AGENTS.md'])
+        self.assertEqual(check['host_references'], ['.agents/settings', '.claude/skills/profile-manager',
+                                                    'AGENTS.md', 'profile-manager.json'])
         self.assertTrue((self.target / 'skills/profile-manager').exists())
         self.run_cli('update', '--apply')
         self.assertFalse((self.target / 'skills/profile-manager').exists())

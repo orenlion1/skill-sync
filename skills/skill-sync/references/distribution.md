@@ -43,7 +43,8 @@ with `selected package is not an adoptable root` when a receiver selected the re
 update Skill Sync first, then that catalog.
 
 For a receiver, `check`, `adopt` and `update` follow the entries. The preview reports `renamed`
-and `host_references`: tracked files outside the carried packages that mention a retired name.
+and `host_references`: tracked files outside the carried packages whose text, path or symlink
+target mentions a retired name.
 Apply moves the package folder and rewrites the lock's roots, packages and files together. It
 never edits host files, so update each reported route, script, test and document in the same
 change. The search covers the name's hyphen, space and underscore spellings; review matches,

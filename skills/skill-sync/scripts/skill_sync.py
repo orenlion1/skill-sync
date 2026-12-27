@@ -176,15 +176,21 @@ def apply_files(root, lock_path, before, after, lock_bytes):
 
 
 def host_references(root, retired, carried):
-    """Tracked host files naming a retired package. Reported for review; never edited."""
+    """Tracked host files whose text, path or link target names a retired package; never edited."""
     if not retired:
         return []
-    patterns = [value for old in sorted(retired) for value in ('-e', old.replace('-', '[-_ ]'))]
-    result = subprocess.run(
-        ['git', '-C', str(root), 'grep', '-lzIiE', *patterns, '--', '.', ':(exclude)policy/skill-sync',
-         *(':(exclude)skills/' + package for package in carried)], capture_output=True, timeout=120)
-    require(result.returncode in (0, 1), 'cannot search the receiving repository for renamed packages')
-    return sorted(path for path in result.stdout.decode().split('\0') if path)
+    pattern = '|'.join(old.replace('-', '[-_ ]') for old in sorted(retired))
+    scope = ['--', '.', ':(exclude)policy/skill-sync', *(':(exclude)skills/' + package for package in carried)]
+
+    def paths(*command):
+        result = subprocess.run(['git', '-C', str(root), *command, *scope], capture_output=True, timeout=120)
+        require(result.returncode in (0, 1), 'cannot search the receiving repository for renamed packages')
+        return {os.fsdecode(path) for path in result.stdout.split(b'\0') if path}
+
+    # git grep skips symlinks, which hosts use to expose carried skills to agents.
+    named = {path for path in paths('ls-files', '-z') if re.search(pattern, path, re.I)
+             or (root / path).is_symlink() and re.search(pattern, os.readlink(root / path), re.I)}
+    return sorted(named | paths('grep', '-lzIiE', '-e', pattern))
 
 
 def remove_empty_packages(root, packages):
