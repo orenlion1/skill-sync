@@ -63,9 +63,9 @@ SHA-pinned actions, and a checksum-pinned Gitleaks release. Checkout credentials
   maintainer imports the reviewed commit into a branch here.
 
 Require **Secret scan**, **Trusted institutional data**, **Private institutional data**, **Tests**, and
-**Skill Quality Gate** on main and before stable tag creation. Keep the tag-creator
-restriction in a separate ruleset so its designated actor cannot bypass the checks
-or tag immutability. Require code-owner review for workflow, scanner, hook, and policy
+**Skill Quality Gate** on main and before stable tag creation. Give the tag rulesets
+no bypass actors, so nobody can skip the checks or tag immutability. Do not add a tag
+creation restriction: it can only admit a maintainer by logging a bypass. Require code-owner review for workflow, scanner, hook, and policy
 changes. Before publishing a GitHub Release, also require the tag-triggered verification
 runs on its exact tag and SHA.
 

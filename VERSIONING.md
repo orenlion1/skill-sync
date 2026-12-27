@@ -74,7 +74,7 @@ trusted candidate check uses public policy; [SECURITY.md](SECURITY.md) describes
 Fetch and fast-forward main to the merge revision; require `HEAD == origin/main` and a
 clean tracked worktree. Rerun `bash scripts/check.sh` on that exact revision. Wait for the four required checks on
 the merged commit before creating the tag. The tag rules enforce those checks at creation
-and allow only the designated release actor to create matching tags. Then:
+with no bypass actors; stop if the push reports a bypassed rule. Then:
 
 ```sh
 python3 scripts/release.py --tag "$RELEASE_VERSION"
