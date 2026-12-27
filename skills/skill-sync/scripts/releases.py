@@ -8,7 +8,7 @@ import tarfile
 import tempfile
 import time
 
-from catalog import MAX_FILE, MAX_TOTAL, VERSION, relative, require, snapshot
+from catalog import MAX_FILE, MAX_TOTAL, RENAMES_FILE, VERSION, relative, require, snapshot
 
 TIMEOUT = 120
 
@@ -56,8 +56,10 @@ def git(*args, cwd=None, binary=False, protocol=None):
 
 
 def read_committed_tree(root, commit):
+    # git archive fails on a missing path, so request the optional file only when it exists.
+    optional = git('ls-tree', '--name-only', commit, '--', RENAMES_FILE, cwd=root).split()
     payload = git('--no-replace-objects', 'archive', '--format=tar', commit, 'VERSION', 'LICENSE',
-                  'skill-sync-catalog.json', 'skills', cwd=root, binary=True)
+                  'skill-sync-catalog.json', 'skills', *optional, cwd=root, binary=True)
     require(len(payload) <= MAX_TOTAL, 'release archive exceeds size limit')
     tree = {}
     with tarfile.open(fileobj=io.BytesIO(payload), mode='r:') as archive:

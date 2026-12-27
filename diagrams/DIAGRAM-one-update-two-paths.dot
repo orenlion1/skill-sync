@@ -12,8 +12,8 @@ digraph OneUpdateTwoPaths {
   change [label=<
     <TABLE BORDER="1" COLOR="#8c959f" BGCOLOR="#f6f8fa" CELLBORDER="0" CELLSPACING="4" CELLPADDING="6" STYLE="ROUNDED">
       <TR><TD ALIGN="LEFT"><B>The example change: the investigation-skills repository publishes release 0.1.41</B></TD></TR>
-      <TR><TD ALIGN="LEFT">Its profile-manager skill gains one line. Your repository has 0.1.40 and an edit of its own.</TD></TR>
-      <TR><TD ALIGN="LEFT" BGCOLOR="#eaeef2"><FONT FACE="Menlo" POINT-SIZE="11.5">skills/profile-manager/references/profile-store.md<BR ALIGN="LEFT"/>+ Confirm before overwriting an existing profile.<BR ALIGN="LEFT"/></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT">Its config-manager skill gains one line. Your repository has 0.1.40 and an edit of its own.</TD></TR>
+      <TR><TD ALIGN="LEFT" BGCOLOR="#eaeef2"><FONT FACE="Menlo" POINT-SIZE="11.5">skills/config-manager/references/profile-store.md<BR ALIGN="LEFT"/>+ Confirm before overwriting an existing profile.<BR ALIGN="LEFT"/></FONT></TD></TR>
     </TABLE>>];
 
   subgraph cluster_copy {
@@ -24,8 +24,8 @@ digraph OneUpdateTwoPaths {
     copy_before [label=<
       <TABLE BORDER="1" COLOR="#b26f00" BGCOLOR="#ffffff" CELLBORDER="0" CELLSPACING="4" CELLPADDING="5" STYLE="ROUNDED" WIDTH="404" HEIGHT="189">
         <TR><TD ALIGN="LEFT"><B>1 · Before the release</B></TD></TR>
-        <TR><TD ALIGN="LEFT">Someone copied skills/profile-manager/ into your<BR ALIGN="LEFT"/>repository. No file says which release it came from.<BR ALIGN="LEFT"/>A teammate then edited it:<BR ALIGN="LEFT"/></TD></TR>
-        <TR><TD ALIGN="LEFT" BGCOLOR="#eaeef2" WIDTH="392"><FONT FACE="Menlo" POINT-SIZE="11.5">skills/profile-manager/SKILL.md<BR ALIGN="LEFT"/>+ Keep profiles in docs/profiles/.<BR ALIGN="LEFT"/></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">Someone copied skills/config-manager/ into your<BR ALIGN="LEFT"/>repository. No file says which release it came from.<BR ALIGN="LEFT"/>A teammate then edited it:<BR ALIGN="LEFT"/></TD></TR>
+        <TR><TD ALIGN="LEFT" BGCOLOR="#eaeef2" WIDTH="392"><FONT FACE="Menlo" POINT-SIZE="11.5">skills/config-manager/SKILL.md<BR ALIGN="LEFT"/>+ Keep profiles in docs/profiles/.<BR ALIGN="LEFT"/></FONT></TD></TR>
       </TABLE>>];
 
     copy_notice [label=<
@@ -37,7 +37,7 @@ digraph OneUpdateTwoPaths {
     copy_update [label=<
       <TABLE BORDER="1" COLOR="#b26f00" BGCOLOR="#ffffff" CELLBORDER="0" CELLSPACING="4" CELLPADDING="5" STYLE="ROUNDED" WIDTH="404" HEIGHT="189">
         <TR><TD ALIGN="LEFT"><B>3 · Months later, someone copies the folder again</B></TD></TR>
-        <TR><TD ALIGN="LEFT" BGCOLOR="#eaeef2" WIDTH="392"><FONT FACE="Menlo" POINT-SIZE="11.5">skills/profile-manager/references/profile-store.md<BR ALIGN="LEFT"/>+ Confirm before overwriting an existing profile.<BR ALIGN="LEFT"/> <BR ALIGN="LEFT"/>skills/profile-manager/SKILL.md<BR ALIGN="LEFT"/>- Keep profiles in docs/profiles/.<BR ALIGN="LEFT"/></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BGCOLOR="#eaeef2" WIDTH="392"><FONT FACE="Menlo" POINT-SIZE="11.5">skills/config-manager/references/profile-store.md<BR ALIGN="LEFT"/>+ Confirm before overwriting an existing profile.<BR ALIGN="LEFT"/> <BR ALIGN="LEFT"/>skills/config-manager/SKILL.md<BR ALIGN="LEFT"/>- Keep profiles in docs/profiles/.<BR ALIGN="LEFT"/></FONT></TD></TR>
         <TR><TD ALIGN="LEFT">The fix arrives, but the teammate's edit is erased.<BR ALIGN="LEFT"/></TD></TR>
       </TABLE>>];
 
@@ -58,8 +58,8 @@ digraph OneUpdateTwoPaths {
     carry_before [label=<
       <TABLE BORDER="1" COLOR="#0072b2" BGCOLOR="#ffffff" CELLBORDER="0" CELLSPACING="4" CELLPADDING="5" STYLE="ROUNDED" WIDTH="404" HEIGHT="189">
         <TR><TD ALIGN="LEFT"><B>1 · Before the release</B></TD></TR>
-        <TR><TD ALIGN="LEFT">Skill Sync copied skills/profile-manager/ and wrote a<BR ALIGN="LEFT"/>lock file recording release 0.1.40, its commit and<BR ALIGN="LEFT"/>each file's SHA-256. The same edit is declared there:<BR ALIGN="LEFT"/></TD></TR>
-        <TR><TD ALIGN="LEFT" BGCOLOR="#eaeef2" WIDTH="392"><FONT FACE="Menlo" POINT-SIZE="11.5">skills/profile-manager/SKILL.md<BR ALIGN="LEFT"/>+ Keep profiles in docs/profiles/.<BR ALIGN="LEFT"/> <BR ALIGN="LEFT"/>policy/skill-sync/investigation-skills.json<BR ALIGN="LEFT"/>+ {&quot;path&quot;: &quot;skills/profile-manager/SKILL.md&quot;,<BR ALIGN="LEFT"/>+  &quot;reason&quot;: &quot;Profiles live in docs/profiles/&quot;}<BR ALIGN="LEFT"/></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">Skill Sync copied skills/config-manager/ and wrote a<BR ALIGN="LEFT"/>lock file recording release 0.1.40, its commit and<BR ALIGN="LEFT"/>each file's SHA-256. The same edit is declared there:<BR ALIGN="LEFT"/></TD></TR>
+        <TR><TD ALIGN="LEFT" BGCOLOR="#eaeef2" WIDTH="392"><FONT FACE="Menlo" POINT-SIZE="11.5">skills/config-manager/SKILL.md<BR ALIGN="LEFT"/>+ Keep profiles in docs/profiles/.<BR ALIGN="LEFT"/> <BR ALIGN="LEFT"/>policy/skill-sync/investigation-skills.json<BR ALIGN="LEFT"/>+ {&quot;path&quot;: &quot;skills/config-manager/SKILL.md&quot;,<BR ALIGN="LEFT"/>+  &quot;reason&quot;: &quot;Profiles live in docs/profiles/&quot;}<BR ALIGN="LEFT"/></FONT></TD></TR>
       </TABLE>>];
 
     carry_notice [label=<
@@ -72,7 +72,7 @@ digraph OneUpdateTwoPaths {
     carry_update [label=<
       <TABLE BORDER="1" COLOR="#0072b2" BGCOLOR="#ffffff" CELLBORDER="0" CELLSPACING="4" CELLPADDING="5" STYLE="ROUNDED" WIDTH="404" HEIGHT="189">
         <TR><TD ALIGN="LEFT"><B>3 · Skill Sync verifies, previews, then applies 0.1.41</B></TD></TR>
-        <TR><TD ALIGN="LEFT" BGCOLOR="#eaeef2" WIDTH="392"><FONT FACE="Menlo" POINT-SIZE="11.5">skills/profile-manager/references/profile-store.md<BR ALIGN="LEFT"/>+ Confirm before overwriting an existing profile.<BR ALIGN="LEFT"/> <BR ALIGN="LEFT"/>policy/skill-sync/investigation-skills.json<BR ALIGN="LEFT"/>- &quot;version&quot;: &quot;0.1.40&quot;,<BR ALIGN="LEFT"/>+ &quot;version&quot;: &quot;0.1.41&quot;,<BR ALIGN="LEFT"/></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BGCOLOR="#eaeef2" WIDTH="392"><FONT FACE="Menlo" POINT-SIZE="11.5">skills/config-manager/references/profile-store.md<BR ALIGN="LEFT"/>+ Confirm before overwriting an existing profile.<BR ALIGN="LEFT"/> <BR ALIGN="LEFT"/>policy/skill-sync/investigation-skills.json<BR ALIGN="LEFT"/>- &quot;version&quot;: &quot;0.1.40&quot;,<BR ALIGN="LEFT"/>+ &quot;version&quot;: &quot;0.1.41&quot;,<BR ALIGN="LEFT"/></FONT></TD></TR>
         <TR><TD ALIGN="LEFT">The commit and SHA-256 lines change too. The<BR ALIGN="LEFT"/>declared edit is kept. Nothing is committed: the<BR ALIGN="LEFT"/>change goes through your own pull request.<BR ALIGN="LEFT"/></TD></TR>
       </TABLE>>];
 

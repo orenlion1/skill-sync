@@ -13,6 +13,8 @@ from urllib.parse import urlsplit
 NAME = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*\Z')
 VERSION = re.compile(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z')
 LINK = re.compile(r'\]\(([^)\s]+)\)')
+# Separate from the catalog, whose strict v1 schema older receivers would reject if it gained a key.
+RENAMES_FILE = 'skill-sync-renames.json'
 MAX_FILE = 8 * 1024 * 1024
 MAX_TOTAL = 80 * 1024 * 1024
 
@@ -77,6 +79,10 @@ def read_tree(root):
         p = root / filename
         require(p.is_file() and not p.is_symlink(), 'missing or unsafe source file: ' + filename)
         result[filename] = (p.read_bytes(), 0o644)
+    renames = root / RENAMES_FILE
+    if os.path.lexists(renames):
+        require(renames.is_file() and not renames.is_symlink(), 'unsafe source file: ' + RENAMES_FILE)
+        result[RENAMES_FILE] = (renames.read_bytes(), 0o644)
     catalog = loads(result['skill-sync-catalog.json'][0])
     require(isinstance(catalog, dict) and isinstance(catalog.get('packages'), dict), 'invalid catalog')
     for package in catalog['packages']:
@@ -99,6 +105,20 @@ def read_tree(root):
     return result
 
 
+def read_renames(tree, packages):
+    """Map each retired package name straight to its current name; a retired name is never reused."""
+    if RENAMES_FILE not in tree:
+        return {}
+    document = loads(tree[RENAMES_FILE][0])
+    require(isinstance(document, dict) and set(document) == {'schema', 'renames'}
+            and document['schema'] == 'skill-sync-renames/v1'
+            and isinstance(document['renames'], dict), 'invalid renames schema')
+    for old, new in document['renames'].items():
+        require(name(old) not in packages, 'renamed package still published: ' + old)
+        require(name(new) in packages, 'rename target is not a published package: ' + new)
+    return document['renames']
+
+
 def snapshot(tree):
     """Validate dependencies separately from optional integration/documentation links."""
     catalog = loads(tree['skill-sync-catalog.json'][0])
@@ -114,7 +134,8 @@ def snapshot(tree):
     version_key(version)
     require(tree['VERSION'][0] == (version + '\n').encode(), 'noncanonical VERSION')
     manifest = {'schema': 'skill-sync-manifest/v1', 'id': catalog['id'],
-                'version': version, 'roots': catalog['roots'], 'packages': {}}
+                'version': version, 'roots': catalog['roots'], 'packages': {},
+                'renames': read_renames(tree, packages)}
     for package, spec in sorted(packages.items()):
         name(package)
         require(isinstance(spec, dict) and {'dependencies', 'host_files'} <= set(spec)
