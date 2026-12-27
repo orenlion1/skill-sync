@@ -43,8 +43,8 @@ flags. Auto-merge configuration does not make pending or failed checks pass.
 ## Tag and publish
 
 Read back the merge commit and synchronize the default branch. Rerun required gates on that
-exact clean revision. Create one annotated tag on that SHA using the host's tag format;
-verify the remote tag, peeled commit and any host tag-push check. Require the host's
+exact clean revision. Pass [tag protection](references/tag-protection.md). Create one
+annotated tag on that SHA using the host's tag format; verify the remote tag, peeled commit and any host tag-push check. Require the host's
 push-triggered release and security checks to succeed on that exact tag/SHA before creating
 a draft release.
 
@@ -56,9 +56,8 @@ read back its exact tag, title, target, notes, publication timestamp and
 non-draft/non-prerelease state. Report preparation PR/head, merge/tag/peeled SHAs, CI and
 release URLs, local validation and remaining gaps.
 
-Never move a published tag, overwrite a release, force-push, bypass protection beyond a
-single exception the host contract names and verifies, discard unrelated changes, publish
-to a package registry or deploy; those need their own explicit scope.
+Never move a published tag, overwrite a release, force-push, discard unrelated changes, publish to a
+package registry or deploy; those need their own explicit scope. Never bypass protection.
 
 ## Common Rationalizations
 
