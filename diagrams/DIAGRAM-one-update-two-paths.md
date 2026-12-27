@@ -11,7 +11,7 @@ that uses them.
 ## What it shows
 
 The figure follows one upstream change along two paths. The investigation-skills repository
-publishes release 0.1.41, which adds a line to its profile-manager skill. The receiving
+publishes release 0.1.41, which adds a line to its config-manager skill. The receiving
 repository has 0.1.40 plus an edit of its own, made to a different file.
 
 - **Amber, labelled PROBLEM:** the folder was copied by hand. Nothing reports the new

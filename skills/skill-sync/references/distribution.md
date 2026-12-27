@@ -26,6 +26,35 @@ source tests and source-repository workflows do not. A package must bundle its o
 helpers and reference docs. Package transport discloses host-owned inputs; it never synthesizes or copies them.
 Activate integration requirements explicitly in the host, preserving all applicable gates.
 
+## Package renames
+
+To rename a published package, move its folder, update the catalog and every dependent, and
+declare the change in `skill-sync-renames.json` beside the catalog, in the same release:
+
+```json
+{"schema":"skill-sync-renames/v1","renames":{"old-name":"new-name"}}
+```
+
+Each entry points at the current name; when a package is renamed again, repoint its earlier
+entries. Targets must be published packages, and a retired name cannot be published again. Keep
+entries permanently, because a receiver may update from any older release. The file is separate
+so releases of this tool without rename support can still read the catalog. Those releases stop
+with `selected package is not an adoptable root` when a receiver selected the renamed package;
+update Skill Sync first, then that catalog.
+
+For a receiver, `check`, `adopt` and `update` follow the entries. The preview reports `renamed`
+and `host_references`: tracked files outside the carried packages whose text, path or symlink
+target mentions a retired name.
+Apply moves the package folder and rewrites the lock's roots, packages and files together. It
+never edits host files, so update each reported route, script, test and document in the same
+change. The search covers the name's hyphen, space and underscore spellings; review matches,
+since history such as a changelog should keep the old name. A package may also read a
+host-owned file named after it; follow that package's guidance to migrate the file.
+
+An existing folder at the new name is a collision. An adaptation inside the renamed folder
+stops the update: restore the pinned bytes, remove its declaration, update, then reapply and
+declare it at the new path.
+
 ## Host setup
 
 The CLI only transports packages and reports their declared `host_files`; it never executes
@@ -42,8 +71,8 @@ that the host and current instructions do not resolve. A missing input blocks th
 that needs it, not package installation. Import alone grants no investigation or publication
 authority.
 
-For Profile Manager, use the host's `templates/TASK.md` by default. A different host template
-can be selected with `--template` or optional `profile-manager.json`; that JSON file is not
+For Config Manager, use the host's `templates/TASK.md` by default. A different host template
+can be selected with `--template` or optional `config-manager.json`; that JSON file is not
 mandatory for use. Its owning skill supplies the configuration schema. After authorized
 installation/setup, run its read-only `schema` command against the receiving root and confirm
 the selected template and fields. If no Resources template exists, identify the missing host

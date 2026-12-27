@@ -175,6 +175,33 @@ def apply_files(root, lock_path, before, after, lock_bytes):
             raise
 
 
+def host_references(root, retired, carried):
+    """Tracked host files whose text, path or link target names a retired package; never edited."""
+    if not retired:
+        return []
+    pattern = '|'.join(old.replace('-', '[-_ ]') for old in sorted(retired))
+    scope = ['--', '.', ':(exclude)policy/skill-sync', *(':(exclude)skills/' + package for package in carried)]
+
+    def paths(*command):
+        result = subprocess.run(['git', '-C', str(root), *command, *scope], capture_output=True, timeout=120)
+        require(result.returncode in (0, 1), 'cannot search the receiving repository for renamed packages')
+        return {os.fsdecode(path) for path in result.stdout.split(b'\0') if path}
+
+    # git grep skips symlinks, which hosts use to expose carried skills to agents.
+    named = {path for path in paths('ls-files', '-z') if re.search(pattern, path, re.I)
+             or (root / path).is_symlink() and re.search(pattern, os.readlink(root / path), re.I)}
+    return sorted(named | paths('grep', '-lzIiE', '-e', pattern))
+
+
+def remove_empty_packages(root, packages):
+    """Drop directories emptied by a rename or removal; anything left inside keeps its folder."""
+    for package in packages:
+        directory = safe_path(root, 'skills/' + package)
+        for parent, _, _ in os.walk(directory, topdown=False):
+            if not os.listdir(parent):
+                os.rmdir(parent)
+
+
 def operate(args):
     root = Path(args.repository).absolute()
     require(root.is_dir() and not root.is_symlink(), 'receiving repository must be a real directory')
@@ -195,7 +222,10 @@ def operate(args):
         require(version_key(version) >= version_key(lock['version']), 'refusing release downgrade')
     else:
         require(args.command == 'adopt', 'no lock; adopt selected skills first')
-    roots = sorted(set((lock['roots'] if lock else []) + (args.skill or [])))
+    renames = manifest['renames']
+    requested = (lock['roots'] if lock else []) + (args.skill or [])
+    renamed = {p: renames[p] for p in requested + (lock['packages'] if lock else []) if p in renames}
+    roots = sorted({renames.get(p, p) for p in requested})
     require(bool(roots), 'adoption requires --skill')
     require(set(roots) <= set(manifest['roots']), 'selected package is not an adoptable root')
     packages = closure(manifest, roots)
@@ -214,6 +244,8 @@ def operate(args):
     result = {'catalog': manifest['id'], 'upstream': url, 'current': lock['version'] if lock else None,
               'latest': latest, 'target': version, 'commit': commit, 'packages': packages, 'roots': roots,
               'status': 'drift' if undeclared else 'current' if unchanged else 'update-available',
+              'renamed': renamed,
+              'host_references': host_references(root, renamed, set(packages) | set(lock['packages'] if lock else [])),
               'drift': undeclared, 'apply': bool(args.apply),
               'host_files': sorted({p for package in packages for p in manifest['packages'][package]['host_files']}),
               'changed': sorted(p for p in set(before) | set(files) if before.get(p) != files.get(p))}
@@ -230,6 +262,7 @@ def operate(args):
                 'commit': commit, 'roots': roots, 'packages': packages, 'files': expected,
                 'local_adaptations': adaptations}
     apply_files(root, lock_path, before, files, encoded(new_lock))
+    remove_empty_packages(root, sorted(set(lock['packages'] if lock else []) - set(packages)))
     return result, 0
 
 

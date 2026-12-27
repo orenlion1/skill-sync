@@ -293,6 +293,84 @@ class SyncTests(unittest.TestCase):
                        check=True, capture_output=True)
         self.assertEqual(self.run_cli('check', code=3)['target'], '1.2.0')
 
+    def rename_package(self, renames=None):
+        (self.source / 'skills/profile-manager').rename(self.source / 'skills/config-manager')
+        self.write('skills/config-manager/SKILL.md', '---\nname: config-manager\ndescription: "Fixture."\n---\n')
+        self.catalog['packages']['config-manager'] = self.catalog['packages'].pop('profile-manager')
+        self.catalog['roots'] = ['config-manager']
+        self.write_catalog()
+        if renames is not None:
+            self.write('skill-sync-renames.json', json.dumps(
+                {'schema': 'skill-sync-renames/v1', 'renames': renames}))
+
+    def test_update_follows_a_declared_rename_and_reports_host_references(self):
+        self.write('skills/profile-manager/references/guide.md', 'Guide')
+        self.release('1.0.1')
+        self.adopt('--apply')
+        (self.target / 'AGENTS.md').write_text('Route to Profile Manager in skills/profile-manager/SKILL.md\n')
+        (self.target / 'README.md').write_text('Unrelated\n')
+        (self.target / 'profile-manager.json').write_text('{}\n')
+        for link in ('.claude/skills/profile-manager', '.agents/settings'):
+            (self.target / link).parent.mkdir(parents=True, exist_ok=True)
+            (self.target / link).symlink_to(os.path.relpath(self.target / 'skills/profile-manager', (self.target / link).parent))
+        git(self.target, 'add', '.')
+        self.rename_package({'profile-manager': 'config-manager'})
+        self.release('1.1.0')
+        check = self.run_cli('check', code=3)
+        self.assertEqual(check['renamed'], {'profile-manager': 'config-manager'})
+        self.assertEqual(check['host_references'], ['.agents/settings', '.claude/skills/profile-manager',
+                                                    'AGENTS.md', 'profile-manager.json'])
+        self.assertTrue((self.target / 'skills/profile-manager').exists())
+        self.run_cli('update', '--apply')
+        self.assertFalse((self.target / 'skills/profile-manager').exists())
+        self.assertTrue((self.target / 'skills/config-manager/references/guide.md').is_file())
+        lock = json.loads(self.lock().read_text())
+        self.assertEqual((lock['roots'], lock['packages']), (['config-manager'], ['config-manager', 'support']))
+        self.assertIn('Profile Manager', (self.target / 'AGENTS.md').read_text())
+        self.assertTrue((self.target / 'profile-manager.json').exists())
+        subprocess.run([sys.executable, str(CLI), 'verify', '--repository', str(self.target)],
+                       check=True, capture_output=True)
+        after = self.run_cli('check')
+        self.assertEqual((after['status'], after['renamed']), ('current', {}))
+
+    def test_rename_without_a_declaration_or_onto_unmanaged_files_fails_closed(self):
+        self.adopt('--apply')
+        before = self.lock().read_bytes()
+        self.rename_package()
+        self.release('1.1.0')
+        self.assertIn('not an adoptable root', self.run_cli('update', '--apply', code=1))
+        self.write('skill-sync-renames.json', json.dumps(
+            {'schema': 'skill-sync-renames/v1', 'renames': {'profile-manager': 'config-manager'}}))
+        self.release('1.2.0')
+        local = self.target / 'skills/config-manager/SKILL.md'
+        local.parent.mkdir()
+        local.write_text('mine')
+        self.assertIn('unmanaged package collision', self.run_cli('update', '--apply', code=1))
+        self.assertEqual((local.read_text(), self.lock().read_bytes()), ('mine', before))
+        shutil.rmtree(local.parent)
+        lock = json.loads(before)
+        lock['local_adaptations'] = [{'path': 'skills/profile-manager/SKILL.md', 'reason': 'Local policy'}]
+        self.lock().write_text(json.dumps(lock))
+        self.assertIn('adapted path removed', self.run_cli('update', '--apply', code=1))
+        self.assertTrue((self.target / 'skills/profile-manager/SKILL.md').is_file())
+
+    def test_adopting_a_retired_name_selects_its_replacement(self):
+        self.rename_package({'profile-manager': 'config-manager'})
+        self.release('1.1.0')
+        result = self.adopt('--apply')
+        self.assertEqual(result['roots'], ['config-manager'])
+        self.assertEqual(result['renamed'], {'profile-manager': 'config-manager'})
+
+    def test_source_rejects_invalid_renames(self):
+        for renames, message in (({'support': 'profile-manager'}, 'still published'),
+                                 ({'old-name': 'absent'}, 'not a published package')):
+            self.write('skill-sync-renames.json', json.dumps(
+                {'schema': 'skill-sync-renames/v1', 'renames': renames}))
+            result = subprocess.run([sys.executable, str(CLI), 'validate', '--source', str(self.source)],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(message, result.stderr)
+
     def test_unrelated_release_does_not_change_lock(self):
         self.adopt('--apply')
         before = self.lock().read_bytes()

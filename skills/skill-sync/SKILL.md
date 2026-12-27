@@ -30,7 +30,8 @@ instructions, preserving synchronized root files and review gates. Report releas
 route and verification; adoption grants no source workflow authority.
 
 An update keeps a catalog's selected compatible set together. Disclose every affected
-package, even for a request naming just one.
+package, even for a request naming just one. When a preview reports `renamed`, update its
+`host_references` in the same change; see [package renames](references/distribution.md#package-renames).
 
 ## Commands
 
