@@ -66,10 +66,12 @@
       "503fcaba5c4d8b901c6b383d2d64a43ab34346047c14a5582dd3f6996c7ee443"
     ],
     "diagrams/DIAGRAM-one-update-two-paths-light.png": [
-      "7a54077713ba1ef5df485abc7b1a903f196f336abd49f87939d8250c146e5af5"
+      "7a54077713ba1ef5df485abc7b1a903f196f336abd49f87939d8250c146e5af5",
+      "8dc6f0ebb4bda9dd8820b5ccb524e7f6bdacefbe2acfb056eca1e5a7ffc508e7"
     ],
     "diagrams/DIAGRAM-one-update-two-paths-dark.png": [
-      "03a4dd5e31177781017892fb5c96684976a68217f0d6fd1d7125584b1f7c3c43"
+      "03a4dd5e31177781017892fb5c96684976a68217f0d6fd1d7125584b1f7c3c43",
+      "d0e318f89b8fd13a55ad651dc5d2da572fd98e05f4c34719ce2a8b10d5d26641"
     ]
   }
 }
