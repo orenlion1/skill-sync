@@ -1,8 +1,9 @@
 ---
 name: skill-ownership
 description: "Audit a repository against skill ownership and refactor it toward a routing table with one skill per capability. Use when adopting, checking, or carrying the ownership contract."
+compatibility: "Requires Python 3.11+"
 metadata:
-  version: "0.1.14"
+  version: "0.1.23"
 ---
 
 # Skill Ownership
@@ -42,6 +43,7 @@ Typical requests, in the order a new repository meets them:
 | "Audit this repository against skill ownership" | `audit` | Before a refactor, and after root files change |
 | "Refactor the root files into a routing table" | [Refactor](#refactor) | The audit found workflow in a root file |
 | "Run the skill ownership checks" | `check` | Before every pull request, and in CI |
+| "Add the skill ownership gate to CI" | [CI](#ci) | Once `check` passes |
 | "Is our skill-ownership copy up to date?" | Skill Sync `check` | Periodically, or when a release is announced |
 | "Update skill ownership to the latest release" | Skill Sync `update` | `check` exited 3 |
 
@@ -77,6 +79,11 @@ always required. [Policy schemas](references/policy-schemas.md) describes each f
 Keep always-loaded text small with the guardrails in
 [economization](references/economization.md): `ratchet --record` admits deliberate growth,
 and `preserve` proves a rewrite lost no command, flag, path or bound.
+
+## CI
+
+Before editing CI, [compare the host with the adoption checklist](references/ci.md).
+Report the required gate and optional agent fix separately, then implement the authorized scope.
 
 ## Carry
 

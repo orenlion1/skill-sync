@@ -19,8 +19,8 @@ and review path. The scripts report and check; they never rewrite prose.
 8. Run `preserve --base <revision> --skill skills/<name>` for each skill that received moved
    text. Declare a removal only when the token was retired on purpose.
 9. Run `check`. Raise each policy `minimum` to the real count once it passes.
-10. Record the size baseline with `ratchet --record` and add the checks to continuous
-    integration beside the gates the repository already has.
+10. Record the size baseline with `ratchet --record` and add the checks to
+    [continuous integration](ci.md) beside the gates the repository already has.
 
 Never weaken an existing gate to make adoption pass. A gate that conflicts with the
 principle is a finding to raise, not a rule to delete.

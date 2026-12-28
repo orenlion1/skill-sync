@@ -54,6 +54,11 @@ def load_policy(path: Path) -> dict:
             raise ValueError(f'policy {key} must be a nonempty list of section titles')
     if not set(policy['required_sections']) <= set(policy['allowed_sections']):
         raise ValueError('required_sections must be a subset of allowed_sections')
+    reviewed = policy.get('audit_reviewed_sections', [])
+    if (not isinstance(reviewed, list) or not all(isinstance(s, str) and s for s in reviewed)
+            or not set(reviewed) <= set(policy['allowed_sections'])):
+        raise ValueError('policy audit_reviewed_sections must list section titles from '
+                         'allowed_sections')
     minimum = policy['minimum']
     if (not isinstance(minimum, dict) or set(minimum) != {'sections', 'skills'}
             or not all(isinstance(minimum[k], int) and minimum[k] >= 1 for k in minimum)):
