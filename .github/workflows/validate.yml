@@ -8,8 +8,8 @@ on:
 permissions:
   contents: read
 jobs:
-  tests:
-    name: Tests
+  suite:
+    name: Test suite
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -18,8 +18,37 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
-          python-version: '3.14'
+          python-version: '3.15'
       - name: Install pinned transfer test dependencies
         run: |
           python3 -m pip --isolated install --disable-pip-version-check --ignore-installed -r scripts/requirements-transfer.txt
       - run: bash scripts/check.sh
+
+  # The oldest Python this repository supports; tests/test_python_minimum.py keeps the wording in step.
+  minimum:
+    name: Minimum Python
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.11'
+      - name: Install pinned transfer test dependencies
+        run: |
+          python3 -m pip --isolated install --disable-pip-version-check --ignore-installed -r scripts/requirements-transfer.txt
+      - run: bash scripts/check.sh
+
+  # Branch rules require "Tests". A skipped job would count as passing, so always run and compare.
+  tests:
+    name: Tests
+    if: always()
+    needs: [suite, minimum]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: test "$RESULTS" = 'success success'
