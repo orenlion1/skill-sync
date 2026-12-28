@@ -1,13 +1,14 @@
 ---
 name: skill-sync
 description: "Publish reproducible skill packages and adopt, check or update versioned carried copies from released catalogs. Use when installing selected skills, checking package freshness or drift, updating release pins, or asked to check upstream, get latest upstream or sync skills from upstream."
+compatibility: "Requires Python 3.11+"
 ---
 
 # Skill Sync
 
 ## Overview
 
-Run the Python 3.10+ [CLI](scripts/skill_sync.py) from this skill folder. Use Git
+Run the [CLI](scripts/skill_sync.py) from this skill folder. Use Git
 for transport and GitHub CLI for GitHub release verification.
 Read the [distribution contract](references/distribution.md) before adoption or updates.
 The CLI never executes upstream scripts or changes Git branches, commits, remotes or settings.

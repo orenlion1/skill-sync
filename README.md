@@ -72,7 +72,7 @@ through `policy/skill-sync/investigation-skills.json`, and `skill-ownership` thr
 
 Open the receiving repository in Codex, Claude Code or another agent that reads its agent
 instructions, and paste each request below. Steps 1–2 run once; steps 3–5 are the everyday
-loop. Nothing is committed for you. **You need** Python 3.10+, Git, and the GitHub CLI signed
+loop. Nothing is committed for you. **You need** Python 3.11+, Git, and the GitHub CLI signed
 in with access to the source repositories and their Actions runs. The
 [Skill Sync skill](skills/skill-sync/SKILL.md) owns the underlying commands.
 

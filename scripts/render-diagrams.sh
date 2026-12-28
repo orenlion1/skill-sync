@@ -7,7 +7,7 @@ repository_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 diagrams="$repository_root/diagrams"
 
 command -v dot >/dev/null || { printf 'Graphviz dot is required.\n' >&2; exit 1; }
-command -v python3 >/dev/null || { printf 'Python 3.10+ is required.\n' >&2; exit 1; }
+command -v python3 >/dev/null || { printf 'Python 3.11+ is required.\n' >&2; exit 1; }
 
 refuse_symlink() {
   [[ ! -L "$1" ]] || { printf 'Refusing symlink: %s\n' "${1#"$repository_root/"}" >&2; exit 1; }

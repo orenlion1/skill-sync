@@ -93,7 +93,7 @@ jobs:
     steps:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
-          python-version: '3.14'
+          python-version: '3.15'
       - name: Install pinned encryption dependencies without source credentials
         run: |
           python3 -m pip --isolated install --disable-pip-version-check --ignore-installed \\
