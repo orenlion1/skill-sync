@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -154,6 +155,32 @@ def run_checks(repository: Path, checks=DOWNSTREAM_CHECKS) -> int:
     return 1 if failed else 0
 
 
+def run_audit_gate(repository: Path, report: dict, output_format: str) -> int:
+    """Print the audit with a correction per finding; exit 1 when a finding blocks."""
+    found = audit_module.corrections(report, repository)
+    blocking = audit_module.blocking_count(report)
+    if output_format == 'json':
+        print(json.dumps({**report, 'blocking_findings': blocking, 'corrections': found},
+                         indent=2))
+    else:
+        text = audit_module.render_markdown(report)
+        if found:
+            text += audit_module.render_corrections(found)
+        print(text, end='')
+        summary = os.environ.get('GITHUB_STEP_SUMMARY')
+        if summary and any(not item.get('quiet') for item in found):
+            with open(summary, 'a', encoding='utf-8') as handle:
+                handle.write(text)
+        if os.environ.get('GITHUB_ACTIONS') == 'true':
+            for command in audit_module.annotations(found):
+                print(command)
+    if blocking:
+        print(f'error: audit: {blocking} blocking finding(s); see Suggested corrections',
+              file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
@@ -166,6 +193,9 @@ def main(argv=None) -> int:
         'audit', help='read-only report: section classes, routing gaps, size and links')
     audit.add_argument('--repository', type=Path, default=Path.cwd())
     audit.add_argument('--format', choices=('markdown', 'json'), default='markdown')
+    audit.add_argument('--fail-on-findings', action='store_true',
+                       help='exit 1 on a blocking finding and print a suggested correction '
+                            'for each, for use as a CI gate')
     ratchet = commands.add_parser('ratchet', help='show or record the SKILL.md size baseline')
     ratchet.add_argument('--repository', type=Path, default=Path.cwd())
     ratchet.add_argument('--record', action='store_true',
@@ -185,9 +215,12 @@ def main(argv=None) -> int:
     try:
         if args.command == 'audit':
             report = audit_module.audit(repository)
-            print(json.dumps(report, indent=2) if args.format == 'json'
-                  else audit_module.render_markdown(report), end='\n' if args.format == 'json' else '')
-            return 0
+            if not args.fail_on_findings:
+                print(json.dumps(report, indent=2) if args.format == 'json'
+                      else audit_module.render_markdown(report),
+                      end='\n' if args.format == 'json' else '')
+                return 0
+            return run_audit_gate(repository, report, args.format)
         if args.command == 'ratchet':
             return run_ratchet(repository, args.record)
         return run_preserve(repository, args, parser)

@@ -92,12 +92,23 @@ def skill_files(repository: Path, skills_dir: str = 'skills') -> list[Path]:
     catalog = repository / skills_dir
     if catalog.is_symlink() or not catalog.is_dir():
         return []
+    carried = set()
+    lock_directory = repository / LOCK_DIRECTORY
+    if lock_directory.exists():
+        if lock_directory.is_symlink() or not lock_directory.is_dir():
+            raise ValueError('invalid carried lock directory')
+        for pin in sorted(lock_directory.glob('*.json')):
+            lock = load_lock(pin)
+            for package in lock['packages']:
+                if package in carried or package == PACKAGE:
+                    raise ValueError('duplicate or native package in carried locks')
+                carried.add(package)
     return sorted(p / 'SKILL.md' for p in catalog.iterdir()
-                  if p.is_dir() and not p.name.startswith('.'))
+                  if p.is_dir() and not p.name.startswith('.') and p.name not in carried)
 
 
 def agreement_errors(repository: Path, tag: str | None = None) -> tuple[list[str], int]:
-    """Upstream rule: VERSION, every skill's metadata.version, and the tag are one value."""
+    """Upstream rule: native skill versions and the tag agree; carried skills retain their pins."""
     try:
         raw = read_regular(repository / 'VERSION')
     except (OSError, ValueError) as error:
