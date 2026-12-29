@@ -1,4 +1,6 @@
 # Enable required code-owner reviews in the destination's branch rules.
+# Everything is owned: skills and policy ship to other repositories. The paths below are the gates.
+* @orenlion1
 /.github/ @orenlion1
 /.githooks/ @orenlion1
 /security/ @orenlion1

@@ -1,15 +1,17 @@
 name: GitHub text
 
-# pull_request_target supplies main's workflow and scanner. No step checks out, imports or runs
-# anything from a pull request; its text is read only as data from the event payload.
+# Every trigger runs main's workflow and scanner. No step checks out, imports or runs anything from
+# a pull request; submitted text is read only as data. GitHub blocks the privileged pull request
+# trigger on public repositories by default, so a finished Security run starts the sweep instead.
 on:
-  pull_request_target:
-    types: [opened, edited, reopened]
+  workflow_run:
+    workflows: [Security]
+    types: [completed]
   issues:
     types: [opened, edited]
   issue_comment:
     types: [created, edited]
-  # Covers review text and releases, whose events cannot use the main-only environment.
+  # Covers edited pull requests, reviews and releases, whose events cannot use the main-only environment.
   schedule:
     - cron: '17 6 * * *'
   workflow_dispatch:
@@ -23,9 +25,9 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request') ||
       contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'),
-      github.event.comment.author_association || github.event.pull_request.author_association ||
-      github.event.issue.author_association))
+      github.event.comment.author_association || github.event.issue.author_association))
     environment: disclosure
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -53,12 +55,12 @@ jobs:
           test "$("$scanner_dir/gitleaks" version)" = '8.30.1'
           echo "$scanner_dir" >> "$GITHUB_PATH"
       - name: Scan the submitted text
-        if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+        if: github.event_name == 'issues' || github.event_name == 'issue_comment'
         env:
           DISCLOSURE_PRIVATE_FINGERPRINTS: ${{ secrets.DISCLOSURE_PRIVATE_FINGERPRINTS }}
         run: python3 -I scripts/scan-github-text.py --event "$GITHUB_EVENT_PATH"
       - name: Scan existing text
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'issues' && github.event_name != 'issue_comment'
         env:
           DISCLOSURE_PRIVATE_FINGERPRINTS: ${{ secrets.DISCLOSURE_PRIVATE_FINGERPRINTS }}
           GH_TOKEN: ${{ github.token }}
