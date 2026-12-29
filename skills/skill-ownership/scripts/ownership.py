@@ -27,6 +27,7 @@ import root_contract  # noqa: E402
 import skill_validation  # noqa: E402
 import vendored_imports  # noqa: E402
 import versioning  # noqa: E402
+import workflow_copies  # noqa: E402
 
 ROOT_POLICY = 'policy/root-contract.json'
 NOT_CONFIGURED = 'not configured'
@@ -70,7 +71,9 @@ def check_skill_validation(repository: Path) -> tuple[list[str], str]:
 def skills_dir_of(repository: Path) -> str:
     policy = repository / ROOT_POLICY
     if policy.is_file():
-        return json.loads(policy.read_text(encoding='utf-8')).get('skills_dir', 'skills')
+        skills_dir = json.loads(policy.read_text(encoding='utf-8')).get('skills_dir', 'skills')
+        root_contract.inside(repository, skills_dir)
+        return skills_dir
     return 'skills'
 
 
@@ -117,6 +120,13 @@ def check_version_agreement(repository: Path) -> tuple[list[str], str]:
     return errors, f'VERSION agrees with {count} skill(s)'
 
 
+def check_workflow_copies(repository: Path) -> tuple[list[str], str]:
+    errors, count = workflow_copies.errors(repository)
+    if not count:
+        return [], NOT_CONFIGURED
+    return errors, f'{count} copied workflow(s) match the carried template'
+
+
 CHECKS = (
     ('root-contract', check_root_contract),
     ('docs-contract', check_docs_contract),
@@ -128,6 +138,7 @@ CHECKS = (
     ('duplication', check_duplication),
     ('links', check_links),
     ('description-shape', check_description_shape),
+    ('workflow-copies', check_workflow_copies),
 )
 DOWNSTREAM_CHECKS = CHECKS + (('lock', check_lock),)
 UPSTREAM_CHECKS = CHECKS + (('version-agreement', check_version_agreement),)
@@ -200,6 +211,12 @@ def main(argv=None) -> int:
     ratchet.add_argument('--repository', type=Path, default=Path.cwd())
     ratchet.add_argument('--record', action='store_true',
                          help='write current sizes as the new baseline (a reviewable change)')
+    workflows = commands.add_parser(
+        'workflows', help='compare the copied agent fix workflow with the carried template')
+    workflows.add_argument('--repository', type=Path, default=Path.cwd())
+    workflows.add_argument('--update', action='store_true',
+                           help='rewrite an outdated copy, keeping the host\'s action pins, '
+                                'runner and Python version (a reviewable change)')
     preserve = commands.add_parser(
         'preserve', help='fail when a rewrite of a skill lost a protected token')
     preserve.add_argument('--repository', type=Path, default=Path.cwd())
@@ -223,6 +240,8 @@ def main(argv=None) -> int:
             return run_audit_gate(repository, report, args.format)
         if args.command == 'ratchet':
             return run_ratchet(repository, args.record)
+        if args.command == 'workflows':
+            return run_workflows(repository, args.update)
         return run_preserve(repository, args, parser)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f'error: {args.command}: {error}', file=sys.stderr)
@@ -246,7 +265,25 @@ def run_ratchet(repository: Path, record: bool) -> int:
     return 1 if errors else 0
 
 
+def run_workflows(repository: Path, update: bool) -> int:
+    if update:
+        for path, unpinned in workflow_copies.update(repository):
+            print(f'workflow-copies: updated {path.relative_to(repository)}; review the diff')
+            for action in unpinned:
+                print(f'workflow-copies: pin {action} to a full commit SHA')
+    errors, count = workflow_copies.errors(repository)
+    for error in errors:
+        print(f'error: workflow-copies: {error}', file=sys.stderr)
+    if not errors:
+        print(f'workflow-copies: {count} copied workflow(s) match the carried template'
+              if count else 'workflow-copies: not configured')
+    return 1 if errors else 0
+
+
 def run_preserve(repository: Path, args, parser) -> int:
+    # Declared removals are reviewed with the rewrite, so they belong to the repository.
+    if args.removals and not args.removals.resolve().is_relative_to(repository):
+        raise ValueError(f'{args.removals}: expected a removals file inside the repository')
     if args.base and args.skill and not (args.before or args.after):
         errors = guardrails.preservation_errors_from_git(repository, args.base, args.skill,
                                                          args.removals)

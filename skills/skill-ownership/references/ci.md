@@ -69,14 +69,16 @@ reviewable policy change; never use it to keep steps in a root file.
 
 [The fix template](../templates/workflows/skill-ownership-fix.yml) runs an agent on a
 same-repository pull request whose audit has a blocking finding. The agent applies the
-refactor workflow with file tools only; the job pushes one commit to the pull request branch
-only when the audit then passes, and comments on the pull request either way.
+refactor workflow with file tools only; a second job pushes one commit to the pull request
+branch only when the audit then passes, and comments on the pull request either way.
 
 It runs by default once adopted. To adopt it:
 
-1. Copy the template as `.github/workflows/skill-ownership-fix.yml` and pin its actions.
-2. Ask the repository's owner to add the `ANTHROPIC_API_KEY` secret. Without it the job
-   reports that it was skipped and changes nothing.
+1. Copy the template as `.github/workflows/skill-ownership-fix.yml` and pin its actions. Where
+   the repository restricts which actions may run, also allow `anthropics/claude-code-action`
+   and the `oven-sh/setup-bun` version it uses.
+2. Ask the repository's owner to add the `ANTHROPIC_API_KEY` secret, from a workspace of its
+   own with a spend limit. Without it the job reports that it was skipped and changes nothing.
 3. Tell the owner how to opt out: set the repository variable
    `SKILL_OWNERSHIP_AGENT_FIX` to `off`, or add the label `no-agent-fix` to one pull request.
 4. Tell the owner that a push made with the default token starts no workflows, so required
@@ -84,8 +86,17 @@ It runs by default once adopted. To adopt it:
    fine-grained token with contents write, stored as the secret `SKILL_OWNERSHIP_FIX_TOKEN`,
    makes them rerun.
 
+Pull request text can carry instructions aimed at the agent, so the two jobs stay separate.
+The agent's job has a read-only token and file tools scoped to the checkout; never give it a
+write permission or a bare `Read`, `Edit` or `Write` rule, which also reach the runner's own
+files. The push job never runs the agent and treats its patch as untrusted.
+
+The [`workflow-copies` check](carrying.md#what-the-workflow-copies-check-enforces) fails while
+the copy differs from the carried template, so later fixes reach it with each update.
+
 Its limits are deliberate. It skips forks, which get no secrets. It audits with the base
 branch's copy of the checks, so a pull request cannot weaken its own gate, and it does
-nothing until the adoption is merged. It discards a fix that touches `.github/`, `policy/`
-or the carried skill, and it never fixes its own fix commit twice. Review the pushed commit
+nothing until the adoption is merged. It discards a fix that touches anything except the root
+files, other skills and eval cases, or that adds a symlink, and it never fixes its own fix
+commit twice. Review the pushed commit
 like any other: the agent moved prose, and only a reader can judge that the meaning held.

@@ -18,7 +18,7 @@ from pathlib import Path
 
 README_DIAGRAM = re.compile(r'\(((?:[a-z0-9_-]+/)*DIAGRAM-[A-Za-z0-9._-]+)\)|'
                             r'(?:src|srcset)="((?:[a-z0-9_-]+/)*DIAGRAM-[A-Za-z0-9._-]+)"')
-HEADING = re.compile(r'^#{2,3} (.+?)\s*$', re.MULTILINE)
+HEADING = re.compile(r'^#{2,3} (.*\S|.)', re.MULTILINE)
 ROUTING_LINK = re.compile(r'\]\(skills/([a-z0-9]+(?:-[a-z0-9]+)*)/SKILL\.md\)')
 
 
@@ -26,6 +26,14 @@ def read_regular(path: Path) -> str:
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 4 * 1024 * 1024:
         raise ValueError(f'{path}: expected a readable regular file under 4 MiB')
     return path.read_text(encoding='utf-8')
+
+
+def inside(repository: Path, path: Path | str) -> Path:
+    """Return the path below the repository, or refuse one that leads outside it."""
+    candidate = repository / path
+    if not candidate.resolve().is_relative_to(repository.resolve()):
+        raise ValueError(f'{path}: expected a path inside the repository')
+    return candidate
 
 
 def load_docs_policy(path: Path) -> dict:
@@ -73,7 +81,10 @@ def diagram_bases(diagram_dir: Path, suffixes: list[str]) -> set[str]:
 
 def check(repository: Path, docs: dict, root_file: str) -> list[str]:
     errors: list[str] = []
-    diagram_dir = repository / docs['diagram_dir']
+    try:
+        diagram_dir = inside(repository, docs['diagram_dir'])
+    except ValueError as error:
+        return [str(error)]
     bases = diagram_bases(diagram_dir, docs['diagram_suffixes'])
     if not bases:
         errors.append(f'no diagram sets found under {diagram_dir}')
@@ -87,7 +98,7 @@ def check(repository: Path, docs: dict, root_file: str) -> list[str]:
                       f'{docs["minimum"]["diagram_sets"]}')
 
     try:
-        readme = read_regular(repository / docs['readme'])
+        readme = read_regular(inside(repository, docs['readme']))
     except (OSError, ValueError) as error:
         return errors + [str(error)]
 
@@ -108,8 +119,9 @@ def check(repository: Path, docs: dict, root_file: str) -> list[str]:
     routing = docs['routing_diagram']
     if routing['enabled']:
         try:
-            dot = read_regular(repository / routing['dot'])
-            routed = set(ROUTING_LINK.findall(read_regular(repository / root_file)))
+            dot = read_regular(inside(repository, routing['dot']))
+            routed = set(ROUTING_LINK.findall(
+                read_regular(inside(repository, root_file))))
         except (OSError, ValueError) as error:
             return errors + [str(error)]
         if not routed:
@@ -129,7 +141,7 @@ def main() -> int:
     args = parser.parse_args()
     policy_path = args.policy or args.repository / 'policy' / 'root-contract.json'
     try:
-        docs = load_docs_policy(policy_path)
+        docs = load_docs_policy(inside(args.repository, policy_path.absolute()))
         if docs is None:
             print('docs contract: not configured')
             return 0

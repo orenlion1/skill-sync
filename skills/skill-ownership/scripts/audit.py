@@ -33,7 +33,7 @@ CLAUSE = ('This document routes requests to their owners. Each owner holds its w
 DEFAULT_ROOT_FILES = ('AGENTS.md', 'CLAUDE.md')
 ROOT_POLICY = 'policy/root-contract.json'
 ADVISORY_SKILL_BYTES = 16 * 1024
-SECTION = re.compile(r'^## (.+?)\s*$', re.MULTILINE)
+SECTION = re.compile(r'^## (.*\S|.)', re.MULTILINE)
 ROUTING_LINK = re.compile(r'\]\((?:\./)?([A-Za-z0-9_./-]+)/([a-z0-9]+(?:-[a-z0-9]+)*)/SKILL\.md\)')
 ORDERED_ITEM = re.compile(r'^\s*\d+[.)]\s+')
 BULLET = re.compile(r'^\s*[-*+]\s+(\S+)')
@@ -80,8 +80,10 @@ def root_settings(repository: Path) -> tuple[list[str], str, str, list[str]]:
             if not (isinstance(reviewed, list) and all(isinstance(s, str) for s in reviewed)):
                 reviewed = []
             if isinstance(files, list) and files and all(isinstance(f, str) for f in files):
-                return (files, policy.get('ownership_clause') or CLAUSE,
-                        policy.get('skills_dir') or 'skills', reviewed)
+                skills_dir = policy.get('skills_dir') or 'skills'
+                for path in [*files, skills_dir]:
+                    docs_contract.inside(repository, path)
+                return files, policy.get('ownership_clause') or CLAUSE, skills_dir, reviewed
     return ([name for name in DEFAULT_ROOT_FILES if (repository / name).is_file()],
             CLAUSE, 'skills', [])
 
@@ -225,7 +227,7 @@ def blocking_count(report: dict) -> int:
 
 REFACTOR = 'skills/skill-ownership/references/refactor.md'
 AGENT_REQUEST = 'Refactor the root files into a routing table'
-DESCRIPTION = re.compile(r'^description:\s*(.+)$', re.MULTILINE)
+DESCRIPTION = re.compile(r'^description:(.*)', re.MULTILINE)
 
 
 def _routing_row(repository: Path, path: str) -> str:

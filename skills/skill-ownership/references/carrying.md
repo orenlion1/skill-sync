@@ -25,6 +25,24 @@ python3 skills/skill-sync/scripts/skill_sync.py update --repository . \
 and 1 when it cannot decide. Skill Sync accepts a Skill Ownership release only when its
 `Verify Release` and `Security` tag runs succeeded on the exact tag commit.
 
+After an update, bring a copied agent fix workflow up to the carried template in the same
+change. Skill Sync does not write outside the carried folder, so `ownership.py check` fails
+until this is done:
+
+```sh
+python3 skills/skill-ownership/scripts/ownership.py workflows --repository . --update
+```
+
+## What the `workflow-copies` check enforces
+
+It finds each file in `.github/workflows/` that sets the agent fix marker, including a renamed
+one, and compares it with the carried `templates/workflows/skill-ownership-fix.yml`. The host
+may choose action pins, `runs-on`, `python-version` and the opening comment; any other
+difference fails. `--update` keeps those choices, except that it takes the template's opening
+comment. It reuses commit pins from the host's workflows and names each action it could not pin.
+A repository without a copy reports `not configured`. When the host needs different steps,
+change the carried template, declare it in `local_adaptations` as below, then run the update.
+
 ## What the `lock` check enforces
 
 `ownership.py check` requires exactly one lock in `policy/skill-sync/` whose `packages`

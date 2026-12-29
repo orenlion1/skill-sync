@@ -18,9 +18,9 @@ import re
 import sys
 from pathlib import Path
 
-HEADING = re.compile(r'^## (.+?)\s*$', re.MULTILINE)
+HEADING = re.compile(r'^## (.*\S|.)', re.MULTILINE)
 TITLE = re.compile(r'^# \S')
-ANY_HEADING = re.compile(r'^#{1,6} (.+?)\s*$', re.MULTILINE)
+ANY_HEADING = re.compile(r'^#{1,6} (.*\S|.)', re.MULTILINE)
 ROUTING_LINK = re.compile(r'\]\(skills/([a-z0-9]+(?:-[a-z0-9]+)*)/SKILL\.md\)')
 
 
@@ -28,6 +28,14 @@ def read_regular(path: Path) -> str:
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 1024 * 1024:
         raise ValueError(f'{path}: expected a readable regular file under 1 MiB')
     return path.read_text(encoding='utf-8')
+
+
+def inside(repository: Path, path: Path | str) -> Path:
+    """Return the path below the repository, or refuse one that leads outside it."""
+    candidate = repository / path
+    if not candidate.resolve().is_relative_to(repository.resolve()):
+        raise ValueError(f'{path}: expected a path inside the repository')
+    return candidate
 
 
 def load_policy(path: Path) -> dict:
@@ -116,7 +124,11 @@ def check_anchors(repository: Path, names: list[str], text: str) -> list[str]:
 
 def check(repository: Path, policy: dict) -> list[str]:
     errors: list[str] = []
-    files = [repository / name for name in policy['files']]
+    try:
+        files = [inside(repository, name) for name in policy['files']]
+        skills_dir = inside(repository, policy['skills_dir'])
+    except ValueError as error:
+        return [str(error)]
     contents = {}
     for path in files:
         try:
@@ -152,7 +164,6 @@ def check(repository: Path, policy: dict) -> list[str]:
         errors.append(f'checked only {len(sections)} sections; policy declares at least '
                       f'{policy["minimum"]["sections"]}')
 
-    skills_dir = repository / policy['skills_dir']
     skills = sorted(p.name for p in skills_dir.iterdir()
                     if p.is_dir() and not p.name.startswith('.')) if skills_dir.is_dir() else []
     if not skills:
@@ -177,7 +188,7 @@ def main() -> int:
     args = parser.parse_args()
     policy_path = args.policy or args.repository / 'policy' / 'root-contract.json'
     try:
-        policy = load_policy(policy_path)
+        policy = load_policy(inside(args.repository, policy_path.absolute()))
         errors = check(args.repository, policy)
     except (OSError, ValueError, json.JSONDecodeError) as error:
         print(f'error: {error}', file=sys.stderr)

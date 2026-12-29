@@ -111,6 +111,8 @@ def validate(skill_dir: Path) -> str | None:
 def check(repository: Path, skills_dir: str = 'skills') -> tuple[list[str], int]:
     """Validate every skill under the catalog; return violations and the number checked."""
     catalog = repository / skills_dir
+    if not catalog.resolve().is_relative_to(repository.resolve()):
+        return [f'{skills_dir}: expected a skill catalog inside the repository'], 0
     if catalog.is_symlink() or not catalog.is_dir():
         return [f'skill catalog must be a real directory: {catalog}'], 0
     directories = sorted(p for p in catalog.iterdir()

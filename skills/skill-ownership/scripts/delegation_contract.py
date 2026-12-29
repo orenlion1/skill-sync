@@ -9,14 +9,18 @@ from a legitimate cross-reference to it, and does not pretend to.
 """
 import argparse
 import collections
+import contextlib
 import json
 from pathlib import Path
 import re
+import signal
 import sys
+import threading
 
 
 POLICY_RELATIVE = 'policy/delegation-contract.json'
 MAX_BYTES = 2 * 1024 * 1024
+PATTERN_SECONDS = 10
 REQUIRED_KEYS = ('version', 'contract', 'callers', 'owned_concepts', 'caller_owned_tokens',
                  'contract_forbidden_numeric', 'caller_bounds', 'caller_no_bound',
                  'delegation_signature',
@@ -103,6 +107,32 @@ def load_policy(path):
                 or not exemption.get('reason'):
             raise PolicyError('each exemption needs a path and a stated reason')
     return policy
+
+
+@contextlib.contextmanager
+def pattern_time_limit(seconds=None):
+    """Stop policy patterns that backtrack for too long, so they fail the check, not hang it.
+
+    The patterns come from the repository's own policy. Python can interrupt a running match
+    only from a signal in the main thread; elsewhere, and on Windows, there is no limit.
+    """
+    seconds = PATTERN_SECONDS if seconds is None else seconds
+    if (not hasattr(signal, 'setitimer')
+            or threading.current_thread() is not threading.main_thread()):
+        yield
+        return
+
+    def expired(signum, frame):
+        raise PolicyError('policy patterns took longer than %s seconds to match; simplify '
+                          'nested or overlapping repetition' % seconds)
+
+    previous = signal.signal(signal.SIGALRM, expired)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
 
 
 def compile_pattern(pattern, label):
@@ -285,6 +315,14 @@ def audit(root, policy_path=None):
     except PolicyError as error:
         return Report([Failure('R7', str(error))], 0, 0)
 
+    try:
+        with pattern_time_limit():
+            return apply_rules(root, policy, failures)
+    except PolicyError as error:
+        return Report(failures + [Failure('R7', str(error))], 0, 0)
+
+
+def apply_rules(root, policy, failures):
     contract_text = check_contract(root, policy, failures)
     contract_absolute = (root / policy['contract']).resolve()
     if contract_text is not None:
