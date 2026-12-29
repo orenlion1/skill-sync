@@ -1,0 +1,13 @@
+# Actions are pinned to commit SHAs, which only move when something proposes the update.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # Let a newly published release age before proposing it.
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']

@@ -125,9 +125,22 @@ class GitHubTextScanTest(unittest.TestCase):
         self.assertIn('persist-credentials: false', workflow)
         self.assertIn("github.ref == 'refs/heads/main'", workflow)
         self.assertNotIn('write', workflow)
+        # GitHub refuses this trigger on public repositories, so the scan would silently never run.
+        self.assertNotIn('pull_request_target', workflow)
+        self.assertIn("github.event.workflow_run.event == 'pull_request'", workflow)
         self.assertNotIn('--show-locations', workflow)
         expressions = set(re.findall(r'\$\{\{\s*(.*?)\s*\}\}', workflow))
         self.assertEqual({'secrets.DISCLOSURE_PRIVATE_FINGERPRINTS', 'github.token'}, expressions)
+
+    def test_sweep_ignores_outsider_text(self):
+        # A pull request from anyone starts the sweep, so its verdict must not depend on their text.
+        outsider = self.text(NAME, association='NONE', number=9, pull_request={})
+        trusted = self.text('Ordinary text.', number=8)
+        pages = {'issues': [trusted, outsider], 'issues/comments': [outsider],
+                 'pulls/comments': [outsider], 'pulls/9/reviews': [outsider]}
+        with_guess = self.scan('--repository', 'example/repo', pages=pages)
+        without = self.scan('--repository', 'example/repo', pages={'issues': [trusted]})
+        self.assertEqual((0, without.stdout), (with_guess.returncode, with_guess.stdout))
 
 
 if __name__ == '__main__':

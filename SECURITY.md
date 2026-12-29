@@ -135,7 +135,9 @@ echoing the finding into CI logs or a public issue. Report it privately as descr
 ## GitHub text and code scanning
 
 [GitHub text](.github/workflows/github-text.yml) scans pull request, issue and comment text
-from the owner and collaborators, plus a daily sweep that adds reviews and releases. It runs
+from the owner and collaborators. New issues and comments are scanned as they arrive. A sweep of
+all text, including reviews and releases, runs after each pull request's **Security** run and
+daily, which is when an edited pull request description is rescanned. The workflow runs
 `main`'s scanner in the protected `disclosure` environment, never checks out pull request
 code and never logs what matched. Text from anyone else is skipped, so nobody can test guesses
 against the private fingerprints. GitHub publishes text before this scan runs, so treat it as
