@@ -142,5 +142,9 @@ against the private fingerprints. GitHub publishes text before this scan runs, s
 detection, not prevention. To locate a finding, run
 `scripts/scan-github-text.py --repository OWNER/REPO --show-locations` locally.
 
-CodeQL default setup scans the workflows and code. Replacement refs, local secret files and any
-Gitleaks version other than 8.30.1 fail the scans.
+CodeQL default setup scans the workflows and code. The **Require CodeQL** ruleset blocks a merge
+to `main` until CodeQL has analyzed the change, and while it adds an error-level alert or a
+security alert rated high or critical. Dismiss a false positive on GitHub with a reason. Remove
+the ruleset before making the repository private, because CodeQL may stop running there.
+
+Replacement refs, local secret files and any Gitleaks version other than 8.30.1 fail the scans.
