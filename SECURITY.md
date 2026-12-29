@@ -144,7 +144,9 @@ against the private fingerprints. GitHub publishes text before this scan runs, s
 detection, not prevention. To locate a finding, run
 `scripts/scan-github-text.py --repository OWNER/REPO --show-locations` locally.
 
-CodeQL default setup scans the workflows and code. The **Require CodeQL** ruleset blocks a merge
+[CodeQL](.github/workflows/codeql.yml) scans the workflows and code on every pull request, on `main`
+and weekly. Keep GitHub's CodeQL default setup off: it skips Dependabot pull requests and rejects
+this workflow's results. The **Require CodeQL** ruleset blocks a merge
 to `main` until CodeQL has analyzed the change, and while it adds an error-level alert or a
 security alert rated high or critical. Dismiss a false positive on GitHub with a reason. Remove
 the ruleset before making the repository private, because CodeQL may stop running there.
