@@ -3,7 +3,7 @@ name: skill-ownership
 description: "Audit a repository against skill ownership and refactor it toward a routing table with one skill per capability. Use when adopting, checking, or carrying the ownership contract."
 compatibility: "Requires Python 3.11+"
 metadata:
-  version: "0.1.23"
+  version: "0.1.28"
 ---
 
 # Skill Ownership
@@ -45,7 +45,7 @@ Typical requests, in the order a new repository meets them:
 | "Run the skill ownership checks" | `check` | Before every pull request, and in CI |
 | "Add the skill ownership gate to CI" | [CI](#ci) | Once `check` passes |
 | "Is our skill-ownership copy up to date?" | Skill Sync `check` | Periodically, or when a release is announced |
-| "Update skill ownership to the latest release" | Skill Sync `update` | `check` exited 3 |
+| "Update skill ownership to the latest release" | Skill Sync `update`, then `workflows --update` | `check` exited 3 |
 
 ## Adopt
 

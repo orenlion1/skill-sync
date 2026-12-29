@@ -36,8 +36,8 @@ python3 skills/skill-ownership/scripts/ownership.py preserve --repository . \
 
 The check compares the skill at `<revision>` with the working tree across `SKILL.md` and
 every reference, so text moved into a reference still counts as kept. Declare a deliberate
-removal in a `token-removals/v1` file passed with `--removals`; a declaration for a token
-that was not lost fails, so the file cannot go stale.
+removal in a `token-removals/v1` file inside the repository, passed with `--removals`; a
+declaration for a token that was not lost fails, so the file cannot go stale.
 
 These lints are literal. They do not detect a paraphrase or judge whether a sentence earns
 its place; review does.

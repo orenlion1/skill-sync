@@ -30,11 +30,12 @@ MAX_BYTES = 1024 * 1024
 FENCE = re.compile(r'^\s*(```|~~~)')
 INLINE_CODE = re.compile(r'`([^`\n]+)`')
 LIST_ITEM = re.compile(r'^\s*(?:[-*+]|\d+[.)])\s+')
-HEADING = re.compile(r'^#{1,6}\s+(.+?)\s*#*\s*$')
+HEADING = re.compile(r'^#{1,6}\s(.*)')
 LINK = re.compile(r'\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)')
 SCHEME = re.compile(r'^[a-zA-Z][a-zA-Z0-9+.-]*:')
 EXPLICIT_ANCHOR = re.compile(r'<a\s+(?:id|name)="([^"]+)"')
 TRIGGER = re.compile(r'\bUse (?:when|for|only)\b')
+COMMIT = re.compile(r'[0-9a-f]{40}|[0-9a-f]{64}')
 BOUNDED_NUMBER = re.compile(
     r'\b\d+(?:\.\d+)?\s?(?:%|(?:seconds?|minutes?|hours?|days?|rounds?|attempts?|retries|'
     r'bytes?|lines?|characters?|tokens?|KiB|MiB|GiB|KB|MB|GB)\b)')
@@ -183,9 +184,11 @@ def anchors(text: str) -> set[str]:
     found, seen = set(EXPLICIT_ANCHOR.findall(text)), {}
     for line in split_code(text)[0]:
         match = HEADING.match(line)
-        if not match:
+        # Markdown allows closing number signs after the title.
+        title = match.group(1).rstrip().rstrip('#').strip() if match else ''
+        if not title:
             continue
-        base = slug(match.group(1))
+        base = slug(title)
         count = seen.get(base, 0)
         seen[base] = count + 1
         found.add(base if count == 0 else f'{base}-{count}')
@@ -316,12 +319,19 @@ def preservation_errors(before: Path, after: Path, removals: Path | None = None)
 def preservation_errors_from_git(repository: Path, revision: str, skill: str,
                                  removals: Path | None = None) -> list[str]:
     """Compare a skill at a Git revision with the same skill in the working tree."""
+    if not (repository / skill).resolve().is_relative_to(repository.resolve()):
+        raise ValueError(f'{skill}: expected a skill path inside the repository')
+
     def git(*args):
         return subprocess.run(['git', '-C', str(repository), *args], check=True,
                               capture_output=True, text=True).stdout
-    names = [name for name in git('ls-tree', '-r', '-z', '--name-only', revision, '--',
+    # Resolve to a commit hash first, so a revision can never be read as a Git option.
+    commit = git('rev-parse', '--verify', '--end-of-options', f'{revision}^{{commit}}').strip()
+    if not COMMIT.fullmatch(commit):
+        raise ValueError(f'{revision}: expected a Git revision that names a commit')
+    names = [name for name in git('ls-tree', '-r', '-z', '--name-only', commit, '--',
                                   skill).split('\0') if name.endswith('.md')]
     if not names:
         raise ValueError(f'{skill} has no Markdown files at {revision}')
-    before = '\n'.join(git('show', f'{revision}:{name}') for name in sorted(names))
+    before = '\n'.join(git('show', f'{commit}:{name}') for name in sorted(names))
     return _preservation(before, version_text(repository / skill), removals)
