@@ -8,8 +8,9 @@ import sys
 
 BOT = 'app/dependabot'
 FIELDS = 'number,state,author,headRefOid,isCrossRepository,mergeStateStatus,statusCheckRollup'
-FINISHED = {'SUCCESS', 'SKIPPED', 'NEUTRAL', 'STALE', 'FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT',
-            'ACTION_REQUIRED', 'STARTUP_FAILURE'}
+PASSED = {'SUCCESS', 'SKIPPED', 'NEUTRAL'}
+FAILED = {'STALE', 'FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'}
+PAGE = 100
 
 
 def gh(*args):
@@ -17,10 +18,16 @@ def gh(*args):
 
 
 def only_dependabot_commits(repository, number):
-    """A commit pushed by anyone else needs a person to look at it."""
-    commits = json.loads(gh('api', f'repos/{repository}/pulls/{number}/commits?per_page=100'))
-    return bool(commits) and all(
+    """A commit pushed by anyone else needs a person to look at it.
+
+    A signature vouches for the committer, not the author: anyone can name Dependabot as the author
+    and sign with their own key. GitHub itself (web-flow) commits and signs Dependabot's real commits.
+    """
+    commits = json.loads(gh('api', f'repos/{repository}/pulls/{number}/commits?per_page={PAGE}'))
+    # A full page may hide more commits, and Dependabot never makes that many.
+    return 0 < len(commits) < PAGE and all(
         (commit.get('author') or {}).get('login') == 'dependabot[bot]'
+        and (commit.get('committer') or {}).get('login') == 'web-flow'
         and commit['commit']['verification']['verified'] for commit in commits)
 
 
@@ -35,8 +42,10 @@ def attempt(repository, number):
     if pull['mergeStateStatus'] == 'BEHIND':
         return False, 'is behind main; comment "@dependabot rebase" on it'
     results = [check.get('conclusion') or check.get('state') or '' for check in pull['statusCheckRollup']]
-    if pull['mergeStateStatus'] not in ('CLEAN', 'UNSTABLE') \
-            and any(result not in FINISHED for result in results):
+    # Branch rules ignore checks they do not require. Nobody reviews this merge, so any failure stops it.
+    if any(result in FAILED for result in results):
+        return False, 'has a failed check'
+    if not results or any(result not in PASSED for result in results):
         return True, 'checks are still running'
     # Ask GitHub instead of trusting the displayed state, which can say BLOCKED when the rules pass.
     # Branch rules still apply, and a head that moved since the checks ran is refused.
@@ -59,6 +68,8 @@ def main():
     for number in sorted(pull['number'] for pull in pulls if pull['author']['login'] == BOT):
         try:
             settled, message = attempt(args.repository, number)
+        except subprocess.TimeoutExpired:
+            settled, message = False, 'GitHub did not answer in time'
         except subprocess.CalledProcessError as error:
             settled, message = False, 'the merge attempt failed: ' + ' '.join(f'{error.stderr} {error.stdout}'.split())[:300]
         print(f'{"" if settled else "::error::"}Pull request #{number}: {message}')

@@ -15,8 +15,8 @@ SPEC.loader.exec_module(MERGE)
 
 
 class MergeDependabotPullRequests(unittest.TestCase):
-    def run_script(self, *arguments, author='app/dependabot', committer='dependabot[bot]', verified=True,
-                   merge_error=None, **changes):
+    def run_script(self, *arguments, author='app/dependabot', commit_author='dependabot[bot]',
+                   committer='web-flow', verified=True, commits=1, merge_error=None, **changes):
         pull = {'number': 7, 'state': 'OPEN', 'author': {'login': author}, 'headRefOid': 'a' * 40,
                 'isCrossRepository': False, 'mergeStateStatus': 'CLEAN',
                 'statusCheckRollup': [{'conclusion': 'SUCCESS'}], **changes}
@@ -28,8 +28,8 @@ class MergeDependabotPullRequests(unittest.TestCase):
             if args[:2] == ('pr', 'view'):
                 return json.dumps(pull)
             if args[0] == 'api' and args[1].endswith('/commits?per_page=100'):
-                return json.dumps([{'author': {'login': committer},
-                                    'commit': {'verification': {'verified': verified}}}])
+                return json.dumps([{'author': {'login': commit_author}, 'committer': {'login': committer},
+                                    'commit': {'verification': {'verified': verified}}}] * commits)
             merges.append(args)
             if merge_error:
                 raise subprocess.CalledProcessError(1, 'gh', stderr=merge_error)
@@ -50,14 +50,29 @@ class MergeDependabotPullRequests(unittest.TestCase):
 
     def test_only_untouched_dependabot_pull_requests_merge(self):
         self.assertEqual(self.run_script('--fail-on-unmerged', author='someone')[:2], (0, []))
-        for changes in ({'committer': 'someone'}, {'verified': False}, {'isCrossRepository': True}):
+        # The second case is a commit that names Dependabot as author but is signed by someone else.
+        for changes in ({'commit_author': 'someone'}, {'committer': 'someone'}, {'verified': False},
+                        {'isCrossRepository': True}, {'commits': 0}, {'commits': 100}):
             with self.subTest(changes=changes):
                 self.assertEqual(self.run_script('--fail-on-unmerged', **changes)[:2], (1, []))
 
     def test_running_checks_wait_without_an_alert(self):
-        status, merges, _ = self.run_script('--fail-on-unmerged', mergeStateStatus='BLOCKED',
-                                            statusCheckRollup=[{'status': 'IN_PROGRESS', 'conclusion': ''}])
-        self.assertEqual((status, merges), (0, []))
+        running = {'status': 'IN_PROGRESS', 'conclusion': ''}
+        for state in ('BLOCKED', 'UNSTABLE'):
+            for checks in ([running], [{'conclusion': 'SUCCESS'}, running], []):
+                with self.subTest(state=state, checks=checks):
+                    status, merges, _ = self.run_script('--fail-on-unmerged', mergeStateStatus=state,
+                                                        statusCheckRollup=checks)
+                    self.assertEqual((status, merges), (0, []))
+
+    def test_a_failed_check_stops_the_merge_even_when_the_rules_do_not_require_it(self):
+        for failed in ({'conclusion': 'FAILURE'}, {'conclusion': 'CANCELLED'}, {'state': 'ERROR'}):
+            with self.subTest(failed=failed):
+                status, merges, shown = self.run_script(
+                    '--fail-on-unmerged', mergeStateStatus='UNSTABLE',
+                    statusCheckRollup=[{'conclusion': 'SUCCESS'}, failed])
+                self.assertEqual((status, merges), (1, []))
+                self.assertIn('has a failed check', shown)
 
     def test_a_pull_request_that_cannot_merge_fails_only_the_daily_run(self):
         for changes in ({'mergeStateStatus': 'BEHIND'}, {'merge_error': 'refused'},
