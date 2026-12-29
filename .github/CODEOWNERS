@@ -17,3 +17,6 @@
 /tests/test_disclosure_transfer.py @orenlion1
 /scripts/disclosure_inventory.py @orenlion1
 /tests/test_disclosure_inventory.py @orenlion1
+# Dependabot updates only these files. They have no owner, so its pull requests can merge without a review.
+/.github/workflows/
+/scripts/requirements-transfer.txt

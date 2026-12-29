@@ -1,0 +1,44 @@
+name: Merge Dependabot updates
+
+# Runs only main's own script. It never checks out or runs pull request code.
+on:
+  # Try as soon as the slowest required checks finish.
+  workflow_run:
+    workflows: [Validate, Protected Disclosure]
+    types: [completed]
+  # Try again daily. GitHub emails the owner when a scheduled run fails.
+  schedule:
+    - cron: '23 13 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: merge-dependabot
+
+permissions: {}
+
+jobs:
+  merge:
+    name: Merge passing Dependabot pull requests
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Merge what the branch rules allow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = workflow_run ]; then
+            python3 -I scripts/merge-dependabot-prs.py --repository "$GITHUB_REPOSITORY"
+          else
+            python3 -I scripts/merge-dependabot-prs.py --repository "$GITHUB_REPOSITORY" --fail-on-unmerged
+          fi
