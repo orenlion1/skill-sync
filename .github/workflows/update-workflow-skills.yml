@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: orenlion1/workflow-skills
-          ref: 23f5db65034b07f10b2a42512d70712861c5e652
+          ref: a88345396e6cf39d32b630300499d9c210e19fc2
           path: controller
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
