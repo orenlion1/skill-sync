@@ -1,0 +1,83 @@
+name: Update Workflow Skills
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Latest stable Workflow Skills version
+        required: true
+        type: string
+      commit:
+        description: Full release commit
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: update-workflow-skills
+  cancel-in-progress: false
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main' && github.repository == 'orenlion1/skill-sync'
+    environment: workflow-skills-automation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 54
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: host
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: orenlion1/workflow-skills
+          ref: 23f5db65034b07f10b2a42512d70712861c5e652
+          path: controller
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: orenlion1/skill-sync
+          ref: a052cb245e5aad21b2e5aeaa0c2cce54a9493348 # 0.1.17
+          path: sync
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.15'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - name: Install hash-pinned validation dependencies
+        run: python3 -m pip --isolated install --disable-pip-version-check --ignore-installed -r host/scripts/requirements-transfer.txt
+      - name: Install pinned disclosure scanner and enable host hook
+        working-directory: host
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/scanner"
+          (
+            cd "$RUNNER_TEMP/scanner"
+            curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' -o gitleaks.tar.gz \
+              https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+            echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz' | sha256sum --check --strict
+            tar -xzf gitleaks.tar.gz gitleaks
+            test "$(./gitleaks version)" = '8.30.1'
+            echo "$PWD" >> "$GITHUB_PATH"
+          )
+          git config --local core.hooksPath .githooks
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: updater
+        with:
+          client-id: ${{ secrets.SKILLS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SKILLS_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-checks: read
+          permission-statuses: read
+          permission-actions: read
+          permission-administration: read
+      - name: Verify and apply selected Workflow Skills
+        working-directory: host
+        env:
+          GH_TOKEN: ${{ steps.updater.outputs.token }}
+          APP_SLUG: ${{ steps.updater.outputs.app-slug }}
+          VERSION: ${{ inputs.version }}
+          COMMIT: ${{ inputs.commit }}
+        run: python3 ../controller/scripts/update_skills.py release
