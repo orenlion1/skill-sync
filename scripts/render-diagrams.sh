@@ -41,6 +41,7 @@ sys.stdout.write(source)
 PY
 }
 
+# shellcheck disable=SC2043 # One diagram for now; add more names here.
 for name in one-update-two-paths; do
   source_path="$diagrams/DIAGRAM-$name.dot"
   refuse_symlink "$source_path"

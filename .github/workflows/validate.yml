@@ -41,14 +41,36 @@ jobs:
           python3 -m pip --isolated install --disable-pip-version-check --ignore-installed -r scripts/requirements-transfer.txt
       - run: bash scripts/check.sh
 
+  shellcheck:
+    name: ShellCheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install checksum-pinned ShellCheck 0.12.0
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 --proto '=https' --proto-redir '=https' \
+            https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.gz \
+            --output shellcheck.tar.gz
+          echo '11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e  shellcheck.tar.gz' \
+            | sha256sum --check --strict
+          tar -xzf shellcheck.tar.gz shellcheck-v0.12.0/shellcheck
+          echo "$RUNNER_TEMP/shellcheck-v0.12.0" >> "$GITHUB_PATH"
+      - name: Check every tracked shell script
+        run: bash scripts/check-shell.sh
+
   # Branch rules require "Tests". A skipped job would count as passing, so always run and compare.
   tests:
     name: Tests
     if: always()
-    needs: [suite, minimum]
+    needs: [suite, minimum, shellcheck]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: test "$RESULTS" = 'success success'
+        run: test "$RESULTS" = 'success success success'
