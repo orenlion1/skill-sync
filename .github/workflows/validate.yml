@@ -15,10 +15,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.15'
+      - name: Run Ruff and check new Python maintainability findings
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || 'HEAD^' }}
+        run: |
+          set -euo pipefail
+          env_dir="$RUNNER_TEMP/python-lint"
+          python3 -m venv "$env_dir"
+          "$env_dir/bin/python" -m pip --isolated install --require-hashes --only-binary=:all: -r .github/lint/requirements.txt
+          "$env_dir/bin/python" -I .github/lint/test_check.py
+          "$env_dir/bin/python" -I .github/lint/check.py "$BASE"
       - name: Install pinned transfer test dependencies
         run: |
           python3 -m pip --isolated install --disable-pip-version-check --ignore-installed -r scripts/requirements-transfer.txt
