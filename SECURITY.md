@@ -152,6 +152,13 @@ to `main` until CodeQL has analyzed the change, and while it adds an error-level
 security alert rated high or critical. Dismiss a false positive on GitHub with a reason. Remove
 the ruleset before making the repository private, because CodeQL may stop running there.
 
+The workflow runs `security-and-quality` for every configured language. The
+[Python queries](.github/codeql) also flag functions above 15 cognitive complexity
+points and nontrivial strings used at least three times in one file. Both report
+errors so the existing CodeQL rule blocks new alerts on pull requests. Review
+existing alerts separately. Keep default setup off while this workflow uploads
+analysis results.
+
 Replacement refs, local secret files and any Gitleaks version other than 8.30.1 fail the scans.
 
 ## Dependabot merges
